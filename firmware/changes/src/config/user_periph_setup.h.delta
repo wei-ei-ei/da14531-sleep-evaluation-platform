@@ -1,0 +1,9 @@
+sha256 840037950b631577426d22275d5dcfa02450d8f0bdf558062baeada41572ecae
+@@ 84 84 @@
++
++    // 376-04-F on PRO-MB: silkscreen P27 (SCL) and P28 (SDA). Leave SWCLK on P0_2.
++    #define I2C_SCL_PORT            GPIO_PORT_0
++    #define I2C_SCL_PIN             GPIO_PIN_7
++    #define I2C_SDA_PORT            GPIO_PORT_0
++    #define I2C_SDA_PIN             GPIO_PIN_8
++    #define TMP117_I2C_ADDRESS      0x48  // initial target, ID probe selects actual address

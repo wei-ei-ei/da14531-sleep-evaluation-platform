@@ -2,33 +2,36 @@
 
 ## Base platform
 
-Renesas DA14531 SmartBond TINY Module Development Kit:
+The board in use is the Renesas DA14531 Development Kit Pro, not the SmartBond TINY Module kit.
 
-- DA145xx DEVKT-P PRO-MB for power, debugging, programming and current measurement.
-- DA14531 SMARTBOND TINY MODULE daughterboard, PCB version 376-25-C.
-- MikroBUS connector with I2C signals available by default.
-- SWD, UART, reset, user LED and test points.
+- Motherboard: DA145xx DEVKT-P PRO-MB, PCB 376-18-B2.
+- Daughterboard: DA14531 FCGQFN24 PRO-DB, PCB 376-04-F.
+- SPI flash: Macronix MX25R2035, 2 Mbit, soldered on the motherboard. The daughterboard has no flash of its own.
+- SWD, single-wire UART, reset and a user LED are on the motherboard.
+- The motherboard MikroBUS footprints are not populated. External sensors wire to the pin headers.
 
-The development kit does not contain PPG, accelerometer, temperature or haptic sensors. External modules are required.
+PCB 376-25-C is a different product, the DA14531 module daughterboard. Its flash is inside the shielded module, so its motherboard jumper map is not valid on 376-04-F.
 
-## Sensor modules
+## Programming jumpers
 
-| Function | Reference module or part | Interface |
-| --- | --- | --- |
-| PPG | MAX30102 breakout module | I2C, address 0x57 |
-| Motion | LIS2DW12 three-axis accelerometer module | I2C, address 0x18 or 0x19 |
-| Temperature | MCP9808 module or Thermo 8 click | I2C, address configurable from 0x18 to 0x1F |
-| Optional comparison | TMP117 module | I2C, address 0x48 to 0x4B |
-| Firmware reference | ADXL345 module | I2C; useful for the official Renesas accelerometer example |
+SmartSnippets Toolbox 5.0.22 programs this pair over single-wire UART on P0_5, COM port of the FTDI UART channel. In Board Setup, set both UART pins to P0_5. SPI pins stay at CLK P0_4, CS P0_1, MOSI P0_0, MISO P0_3.
 
-## Integration notes
+Motherboard jumpers required to program the flash:
 
-- The default MikroBUS I2C mapping uses P0_11 for SDA, P0_8 for SCL and P0_7 for an interrupt.
-- P0_11 is shared with the user button and P0_7 with UART RTS, so simultaneous functions must be checked.
-- Use one I2C pull-up pair for the complete bus.
-- Confirm the actual VCC level on the MikroBUS header before connecting a sensor.
-- The exact daughterboard revision must be checked against the supplied schematic before wiring.
+| Header | Setting [Bench photo](../docs/media/bench.jpg) · [Ground pin diagram](pro-mb-gnd.png)
+
+| PRO-MB marking | DA14531 | TMP117 | MAX30102 module | LIS2DW12 SEN0409 |
+|---|---|---|---|---|
+| P27 | P0_7 | SCL | SCL | C |
+| P28 | P0_8 | SDA | SDA | D |
+| Verified 3.3 V rail | Supply | VCC | VIN | + |
+| GND | Ground | GND | GND | − |
+| 7-bit address | | 0x48–0x4B | 0x57 | 0x19 or 0x18 |
+
+Use the silkscreen labels P27 and P28. J18 SCL on P0_2 is a different signal. Disconnect power before wiring. Check the supply, I/O voltage and combined pull-ups. Leave TMP117 ALERT and MAX30102 INT, RD and IRD open. The Gravity board uses polling.
 
 ## Reference documents
 
-The repository links to Renesas official hardware documentation rather than redistributing vendor manuals. See [the reference index](../references/README.md).
+- UM-B-114, DA14531 Development Kit Pro Hardware User Manual. It covers motherboard 376-18-B and daughterboard 376-04-F.
+- Daughterboard schematic 376-04-F, published by Renesas.
+- [Reference index](../references/README.md).

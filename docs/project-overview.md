@@ -1,5 +1,7 @@
 # Project Overview
 
+[Current prototype and measured results](validation.md)
+
 ## Purpose
 
 DA14531 Sleep Sensing Evaluation Platform demonstrates how an ultra-low-power BLE development kit can acquire physiological signals, extract compact features and transfer useful sleep information to a host device.

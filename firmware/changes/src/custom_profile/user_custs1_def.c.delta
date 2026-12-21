@@ -1,0 +1,20 @@
+sha256 2f52e47b0f4dd7fb8c4196e3b98b214dca6579efa7bfe982c5a2f7f47279f3ae
+@@ 66 67 @@
++static const uint8_t SVC1_PPG_UUID_128[ATT_UUID_128_LEN]     = DEF_SVC1_PPG_UUID_128;
+@@ 167 169 @@
++    // PPG Characteristic Declaration
++    [SVC1_IDX_PPG_CHAR]       = {(uint8_t*)&att_decl_char, ATT_UUID_16_LEN, PERM(RD, ENABLE),
+@@ 171 174 @@
++    // PPG Characteristic Value
++    [SVC1_IDX_PPG_VAL]        = {SVC1_PPG_UUID_128, ATT_UUID_128_LEN, PERM(RD, ENABLE) | PERM(NTF, ENABLE),
++                                            DEF_SVC1_PPG_CHAR_LEN, 0, NULL},
+@@ 175 177 @@
++    // PPG Client Characteristic Configuration Descriptor
++    [SVC1_IDX_PPG_NTF_CFG]    = {(uint8_t*)&att_desc_cfg, ATT_UUID_16_LEN, PERM(RD, ENABLE) | PERM(WR, ENABLE) | PERM(WRITE_REQ, ENABLE),
+@@ 179 183 @@
++    // PPG Characteristic User Description
++    [SVC1_IDX_PPG_USER_DESC]  = {(uint8_t*)&att_desc_user_desc, ATT_UUID_16_LEN, PERM(RD, ENABLE),
++                                            sizeof(DEF_SVC1_PPG_USER_DESC) - 1, sizeof(DEF_SVC1_PPG_USER_DESC) - 1,
++                                            (uint8_t *) DEF_SVC1_PPG_USER_DESC},
+@@ 206 207 @@
++    [SVC1_IDX_LONG_VALUE_VAL]          = {SVC1_LONG_VALUE_UUID_128, ATT_UUID_128_LEN, PERM(RD, ENABLE) | PERM(NTF, ENABLE),

@@ -1,0 +1,110 @@
+sha256 3710a49a07afc6f6ca65f125644c39f8e6db00bcff9457fb5aabf329fd7d4e07
+@@ 39 39 @@
++#include "tmp117.h"
++#include "max30102.h"
++#include "lis2dw12.h"
++#include "app_easy_timer.h"
+@@ 54 55 @@
++static timer_hnd timer_used __SECTION_ZERO("retention_mem_area0");
++static uint8_t stream_conidx __SECTION_ZERO("retention_mem_area0");
++static uint8_t sequence, temp_divider;
++volatile tmp117_sample_t g_tmp117;  // Keil Watch: address, id, raw, centi_c
+@@ 63 63 @@
++void sensor_stream_stop(void)
++{
++    max30102_stop();
++    lis2dw12_stop();
++    tmp117_stop();
++    if (timer_used != EASY_TIMER_INVALID_TIMER)
++    {
++        app_easy_timer_cancel(timer_used);
++        timer_used = EASY_TIMER_INVALID_TIMER;
++    }
++}
++
+@@ 64 67 @@
++                                  struct custs1_val_write_ind const *param,
++                                  ke_task_id_t const dest_id,
++                                  ke_task_id_t const src_id)
+@@ 68 72 @@
++    if (param->length != 1)
++        return;
++    if (param->value[0] == CUSTS1_CP_ADC_VAL1_DISABLE)
+@@ 73 74 @@
++        sensor_stream_stop();
+@@ 75 76 @@
++    else if (param->value[0] == CUSTS1_CP_ADC_VAL1_ENABLE &&
++             timer_used == EASY_TIMER_INVALID_TIMER)
+@@ 77 82 @@
++        stream_conidx = param->conidx;
++        sequence = temp_divider = 0;
++        timer_used = app_easy_timer(APP_PERIPHERAL_CTRL_TIMER_DELAY, sensor_timer_tick);
+@@ 86 89 @@
++                                 struct custs1_val_write_ind const *param,
++                                 ke_task_id_t const dest_id,
++                                 ke_task_id_t const src_id)
+@@ 90 92 @@
++    if (param->length != 1)
++        return;
++    uint8_t val = param->value[0];
+@@ 159 160 @@
++void user_svc1_ppg_cfg_ind_handler(ke_msg_id_t const msgid,
+@@ 166 167 @@
++void user_svc1_ppg_ntf_cfm_handler(ke_msg_id_t const msgid,
+@@ 229 230 @@
++/* The SDK notification request alone does not update the read cache. */
++static void update_value(uint16_t handle, const void *data, uint8_t size)
+@@ 231 231 @@
++    struct custs1_val_set_req *req = KE_MSG_ALLOC_DYN(CUSTS1_VAL_SET_REQ,
++            prf_get_task_from_id(TASK_ID_CUSTS1), TASK_APP, custs1_val_set_req, size);
++    req->conidx = stream_conidx;
++    req->handle = handle;
++    req->length = size;
++    memcpy(req->value, data, size);
++    KE_MSG_SEND(req);
++}
++
++static void publish(uint16_t handle, const uint8_t *data, uint8_t size)
++{
++    update_value(handle, data, size);
+@@ 232 236 @@
++            prf_get_task_from_id(TASK_ID_CUSTS1), TASK_APP, custs1_val_ntf_ind_req, size);
++    req->conidx = stream_conidx;
++    req->handle = handle;
++    req->length = size;
++    req->notification = true;
++    memcpy(req->value, data, size);
++    KE_MSG_SEND(req);
++}
+@@ 237 240 @@
++void sensor_timer_tick(void)
++{
++    timer_used = EASY_TIMER_INVALID_TIMER;
++    if (ke_state_get(TASK_APP) != APP_CONNECTED) {
++        sensor_stream_stop();
++        return;
++    }
++    uint8_t packet[20] = {0};
++    packet[0] = sequence++;
++    packet[1] = max30102_poll(packet + 2);
++    uint8_t size = packet[1] <= 3 ? (uint8_t)(2 + packet[1] * 6) : 2;
++    publish(SVC1_IDX_PPG_VAL, packet, size);
+@@ 241 246 @@
++    // Same sequence as PPG. The sensors run on independent sample clocks.
++    packet[1] = lis2dw12_poll(packet + 2);
++    size = packet[1] <= 3 ? (uint8_t)(2 + packet[1] * 6) : 2;
++    publish(SVC1_IDX_LONG_VALUE_VAL, packet, size);
+@@ 247 253 @@
++    if (temp_divider == 0) {
++        tmp117_sample_t result = tmp117_sample();
++        g_tmp117 = result;
++        char text[TMP117_TEXT_SIZE];
++        uint8_t len = tmp117_text(result, text);
++        update_value(SVC1_IDX_ADC_VAL_2_VAL, text, len);
++        uint16_t value = (uint16_t)result.centi_c;
++        uint8_t data[2] = { (uint8_t)value, (uint8_t)(value >> 8) };
++        publish(SVC1_IDX_ADC_VAL_1_VAL, data, sizeof(data));
+@@ 254 254 @@
++    temp_divider = (temp_divider + 1) % 10;
++    timer_used = app_easy_timer(APP_PERIPHERAL_CTRL_TIMER_DELAY, sensor_timer_tick);
++    if (timer_used == EASY_TIMER_INVALID_TIMER) sensor_stream_stop();

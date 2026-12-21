@@ -3,6 +3,8 @@
 ## Official hardware and software
 
 - [Renesas DA14531 product page](https://www.renesas.com/en/products/da14531)
+- [UM-B-114 DA14531 Development Kit Pro hardware manual](https://www.renesas.com/en/document/mat/um-b-114-da14531-development-kit-pro-hardware-user-manual)
+- [376-04-F daughterboard schematic](https://www.renesas.com/en/document/sch/da14531-qfn24-pro-development-kit-daughter-board-schematic)
 - [Renesas SmartBond SDK6 examples](https://github.com/renesas/ble-sdk6-examples)
 - [Renesas DA14531 development documentation](https://lpccs-docs.renesas.com/)
 

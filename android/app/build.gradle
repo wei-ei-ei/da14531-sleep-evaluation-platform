@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'dev.sleep.monitor'
+    compileSdk { version = release(37) }
+    defaultConfig {
+        applicationId 'dev.sleep.monitor'
+        minSdk 26
+        targetSdk 37
+        versionCode 2
+        versionName '1.1'
+        testInstrumentationRunner 'dev.sleep.monitor.ScreenTest'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

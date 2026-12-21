@@ -2,32 +2,17 @@
 
 # DA14531 Sleep Sensing Evaluation Platform
 
-DA14531 Sleep Sensing Evaluation Platform is an engineering project built around the Renesas DA14531 SmartBond TINY Module Development Kit. It combines off-the-shelf optical, motion and temperature sensors to demonstrate a complete BLE data path from physiological signal acquisition to sleep-related feature analysis.
+DA14531 Sleep Sensing Evaluation Platform is an engineering project built around the Renesas DA14531 Development Kit Pro (motherboard 376-18-B2, daughterboard 376-04-F). Three sensors share one I²C bus. The DA14531 streams temperature, optical samples and acceleration over BLE. Android estimates heart rate from infrared samples and displays all three streams together.
 
-The repository presents the project concept, technical architecture and public reference material. Firmware, applications and validation results will be added as the prototype develops.
+**Bench demonstration · 21 December 2026** · [30-second recording](docs/media/android.mp4) · [Results](docs/validation.md) · [Build and test](docs/build.md)
 
-## Planned capabilities
+At ten seconds the phone showed **80 bpm**, **26.89 °C** and **−0.07 / −0.95 / −0.35 g**. The demonstration covers concurrent acquisition and foreground display. Accuracy, overnight logging and sleep staging remain open work.
 
-- PPG and motion acquisition through an I2C sensor bus.
-- Body-surface temperature trend measurement.
-- On-device heart rate, RR interval, HRV, activity and signal-quality features.
-- BLE raw-data and feature-data services.
-- Live visualization and CSV export on a phone or computer.
-- Replayable sleep and wake analysis, with light/deep sleep analysis treated as research-grade output.
-- Current-consumption characterization using SmartSnippets Toolbox Power Profiler.
+[Drivers](firmware/src) · [SDK integration](firmware/changes/src) · [Android 1.1](android/app/src/main/java/dev/sleep/monitor) · [Tests](tests)
 
-## System overview
-
-```mermaid
-flowchart LR
-    PPG["PPG module"] --> BUS["I2C sensor bus"]
-    IMU["3-axis accelerometer"] --> BUS
-    TEMP["Temperature sensor"] --> BUS
-    BUS --> MCU["DA14531 development kit\nBLE + feature extraction"]
-    MCU --> HOST["Phone or computer\nlive view + CSV"]
-    HOST --> ANALYSIS["Local or cloud analysis\nHRV + sleep features"]
-    PROFILER["SmartSnippets Power Profiler"] -. current validation .-> MCU
-```
+| Android 1.1 | DA14531 bench wiring |
+|:---:|:---:|
+| <img src="docs/media/monitor.png" width="234" alt="Android"> | <img src="docs/media/bench.jpg" width="595" alt="DA14531"> |
 
 ## Repository contents
 
@@ -37,10 +22,6 @@ flowchart LR
 - [Firmware and SDK references](docs/firmware-references.md)
 - [Related research literature](docs/literature.md)
 - [Reference index](references/README.md)
-
-## Project status
-
-The project is at the concept and technical-framework stage. The repository is intended for engineering documentation and educational collaboration. It does not contain a certified medical device, a commercial wearable design or clinical performance claims.
 
 ## Intended use and limits
 

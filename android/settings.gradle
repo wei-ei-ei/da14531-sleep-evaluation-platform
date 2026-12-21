@@ -1,0 +1,17 @@
+pluginManagement {
+    repositories {
+        if (file('.gradle/offline-repo').isDirectory()) maven { url = uri('.gradle/offline-repo') }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        if (file('.gradle/offline-repo').isDirectory()) maven { url = uri('.gradle/offline-repo') }
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'SleepMonitor'
+include ':app'

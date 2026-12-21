@@ -1,0 +1,3 @@
+sha256 6537ea3ac878a494b1309dada3099f5ad9e67d0e3b4cbaafd981c2dd68b40acf
+@@ 80 81 @@
++#define APP_PERIPHERAL_CTRL_TIMER_DELAY 10 // 100 ms

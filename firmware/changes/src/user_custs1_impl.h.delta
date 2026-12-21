@@ -1,0 +1,8 @@
+sha256 2701285c954629a54c13c624aa9baf93354d6e3256b2c7fd123c9e96349eac70
+@@ 157 158 @@
++void user_svc1_ppg_cfg_ind_handler(ke_msg_id_t const msgid,
+@@ 192 193 @@
++ * @brief TMP117 sampling timer callback handler.
+@@ 195 196 @@
++void sensor_timer_tick(void);
++void sensor_stream_stop(void);

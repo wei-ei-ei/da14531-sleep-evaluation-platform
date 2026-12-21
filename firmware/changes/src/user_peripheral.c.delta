@@ -1,0 +1,10 @@
+sha256 50ba2525ec56e79aa969eb7725b72dd6370dd0d73b043de0be23951de2f9b692
+@@ 285 285 @@
++    sensor_stream_stop();
+@@ 322 324 @@
++                case SVC1_IDX_PPG_NTF_CFG:
++                    user_svc1_ppg_cfg_ind_handler(msgid, msg_param, dest_id, src_id);
+@@ 330 332 @@
++                case SVC1_IDX_LONG_VALUE_NTF_CFG: // Accelerometer CCCD handled by the profile
+@@ 352 353 @@
++                case SVC1_IDX_PPG_VAL:
