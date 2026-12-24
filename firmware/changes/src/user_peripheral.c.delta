@@ -1,6 +1,90 @@
 sha256 50ba2525ec56e79aa969eb7725b72dd6370dd0d73b043de0be23951de2f9b692
+@@ 53 53 @@
++#include "oxygen.h"
++#include "max30102.h"
+@@ 74 75 @@
++static timer_hnd probe_timer, expiry_timer;
++static uint8_t beacon_active, probe_ticks;
+@@ 104 124 @@
+@@ 181 187 @@
++// Public manufacturer payload is disabled at boot and after every timeout.
++// Only an explicit one-session opt-in starts fresh optical measurements.
++static void update_beacon(uint8_t percent)
+@@ 188 190 @@
++    uint8_t *data = (mnf_data_index & 0x80) ? stored_scan_rsp_data : stored_adv_data;
++    mnf_data.proprietary_data[0] = beacon_active ? 0xB1 : 0;
++    mnf_data.proprietary_data[1] = percent;
++    memcpy(data + (mnf_data_index & 0x7F), &mnf_data, sizeof(mnf_data));
++    app_easy_gap_update_adv_data(stored_adv_data, stored_adv_data_len,
++                                 stored_scan_rsp_data, stored_scan_rsp_data_len);
++}
+@@ 191 193 @@
++static void stop_beacon(void)
++{
++    if (!beacon_active) return;
++    beacon_active=0;
++    if (probe_timer!=EASY_TIMER_INVALID_TIMER) app_easy_timer_cancel(probe_timer);
++    if (expiry_timer!=EASY_TIMER_INVALID_TIMER) app_easy_timer_cancel(expiry_timer);
++    probe_timer=expiry_timer=EASY_TIMER_INVALID_TIMER;
++    max30102_stop();
++    oxygen_reset();
++    mnf_data_init();
++}
+@@ 194 196 @@
++static void expire_beacon(void)
++{
++    if (!beacon_active) return;
++    expiry_timer=EASY_TIMER_INVALID_TIMER;
++    stop_beacon();
++    update_beacon(0);
++}
+@@ 197 199 @@
++static void beacon_tick(void)
++{
++    if (!beacon_active) return;
++    uint8_t samples[18];
++    uint8_t n=max30102_poll(samples);
++    uint8_t pct=oxygen_feed(samples,n);
++    if (++probe_ticks>=10 || (!pct && mnf_data.proprietary_data[1])) {
++        probe_ticks=0;
++        update_beacon(pct);
++    }
++    probe_timer=app_easy_timer(APP_PERIPHERAL_CTRL_TIMER_DELAY,beacon_tick);
++    if (probe_timer==EASY_TIMER_INVALID_TIMER) {
++        stop_beacon();
++        update_beacon(0);
++    }
++}
+@@ 200 202 @@
++static void arm_beacon(void)
++{
++    probe_ticks=0;
++    expiry_timer=app_easy_timer(6000,expire_beacon);
++    if (expiry_timer==EASY_TIMER_INVALID_TIMER) return;
++    probe_timer=app_easy_timer(APP_PERIPHERAL_CTRL_TIMER_DELAY,beacon_tick);
++    if (probe_timer==EASY_TIMER_INVALID_TIMER) {
++        app_easy_timer_cancel(expiry_timer);
++        return;
++    }
++    beacon_active=1;
++    mnf_data.proprietary_data[0]=0xB1;
+@@ 233 235 @@
++    sensor_boot_start();
+@@ 251 253 @@
++        stop_beacon();
 @@ 285 285 @@
-+    sensor_stream_stop();
++    uint8_t go_deep = sensor_deep_sleep_requested();
++    uint8_t requested = sensor_beacon_requested();
+@@ 291 293 @@
++    if (go_deep)
++    {
++        sensor_shutdown_all();
++        arch_set_deep_sleep(PD_SYS_DOWN_RAM_OFF, PD_SYS_DOWN_RAM_OFF, PD_SYS_DOWN_RAM_OFF, false);
++        return;
++    }
++    sensor_ble_disconnected();
++    mnf_data_init();
++    if (requested) arm_beacon();
 @@ 322 324 @@
 +                case SVC1_IDX_PPG_NTF_CFG:
 +                    user_svc1_ppg_cfg_ind_handler(msgid, msg_param, dest_id, src_id);

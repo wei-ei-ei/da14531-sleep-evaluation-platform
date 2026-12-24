@@ -1532,6 +1532,16 @@
               <FilePath>..\src\lis2dw12.c</FilePath>
             </File>
             <File>
+              <FileName>oxygen.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\src\oxygen.c</FilePath>
+            </File>
+            <File>
+              <FileName>environment.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\src\environment.c</FilePath>
+            </File>
+            <File>
               <FileName>lis2dw12.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\src\lis2dw12.h</FilePath>

@@ -1,13 +1,16 @@
 sha256 85b51da6e987af0cb4640a38647e8b74c6c180f2c1d825535a855b897c38db6c
 @@ 65 66 @@
 +#define DEF_SVC1_PPG_UUID_128   {0x9E, 0xE7, 0xBA, 0x08, 0xB9, 0xA9, 0x48, 0xAB, 0xA1, 0xAC, 0x03, 0x1C, 0x2E, 0x0D, 0x29, 0x6C}
-@@ 72 74 @@
+@@ 69 70 @@
++#define DEF_SVC1_CTRL_POINT_CHAR_LEN     6
+@@ 71 74 @@
++#define DEF_SVC1_ADC_VAL_1_CHAR_LEN      16
 +#define DEF_SVC1_ADC_VAL_2_CHAR_LEN      20
 +#define DEF_SVC1_PPG_CHAR_LEN   20
 @@ 75 76 @@
 +#define DEF_SVC1_LONG_VALUE_CHAR_LEN     20
 @@ 79 82 @@
-+#define DEF_SVC1_ADC_VAL_1_USER_DESC         "TMP117 0.01 C"
++#define DEF_SVC1_ADC_VAL_1_USER_DESC         "Temp x100 + SpO2 %"
 +#define DEF_SVC1_ADC_VAL_2_USER_DESC         "TMP117 text"
 +#define DEF_SVC1_PPG_USER_DESC      "MAX30102 PPG"
 @@ 83 84 @@

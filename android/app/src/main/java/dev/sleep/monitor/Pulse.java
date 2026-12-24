@@ -16,7 +16,14 @@ final class Pulse {
         status = state;
     }
     static int temperature(byte[] bytes) {
-        return bytes.length == 2 ? (short)((bytes[0] & 255) | (bytes[1] << 8)) : -32766;
+        return (bytes.length == 2 || bytes.length == 3 || bytes.length == 16) ? (short)((bytes[0] & 255) | (bytes[1] << 8)) : -32766;
+    }
+    static int oxygen(byte[] b) {
+        int value=(b.length==3 || b.length==16) ? b[2]&255 : 0;
+        return value>=70 && value<=100 ? value : 0;
+    }
+    static int broadcastOxygen(byte[] b) {
+        return b!=null && b.length==2 && (b[0]&255)==0xB1 ? oxygen(new byte[]{0,0,b[1]}) : 0;
     }
     static String temperatureError(int value) {
         return switch (value) {

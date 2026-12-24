@@ -1,58 +1,199 @@
 sha256 3710a49a07afc6f6ca65f125644c39f8e6db00bcff9457fb5aabf329fd7d4e07
+@@ 5 29 @@
++ * @brief Peripheral project Custom1 Server implementation with boot auto-logging,
++ *        adaptive low-power state machine, and incremental W25Q128 BLE sync.
+@@ 33 38 @@
 @@ 39 39 @@
 +#include "tmp117.h"
++#include "oxygen.h"
++#include "environment.h"
 +#include "max30102.h"
 +#include "lis2dw12.h"
 +#include "app_easy_timer.h"
-@@ 54 55 @@
+@@ 48 48 @@
++#include <string.h>
+@@ 49 53 @@
 +static timer_hnd timer_used __SECTION_ZERO("retention_mem_area0");
 +static uint8_t stream_conidx __SECTION_ZERO("retention_mem_area0");
-+static uint8_t sequence, temp_divider;
-+volatile tmp117_sample_t g_tmp117;  // Keil Watch: address, id, raw, centi_c
-@@ 63 63 @@
-+void sensor_stream_stop(void)
++static uint8_t ble_live, sequence, sub_tick, beacon_requested, deep_sleep_req;
++static uint8_t pwr_mode, still_secs, secs_since_log, env_armed, sleep_cycle_s, sleep_opt_off;
++static uint32_t uptime_s;
++static int16_t prev_ax, prev_ay, prev_az;
++static uint8_t prev_acc_valid;
++static uint32_t sec_motion_sum;
++static uint16_t last_motion_mg;
+@@ 54 57 @@
++// Incremental BLE sync state
++static uint8_t sync_active;
++static uint32_t sync_cursor, sync_end, sync_sent;
+@@ 58 62 @@
++uint8_t sensor_beacon_requested(void) { return beacon_requested; }
++uint8_t sensor_deep_sleep_requested(void) { return deep_sleep_req; }
++
++void sensor_shutdown_all(void)
 +{
-+    max30102_stop();
-+    lis2dw12_stop();
-+    tmp117_stop();
-+    if (timer_used != EASY_TIMER_INVALID_TIMER)
-+    {
++    ble_live = 0;
++    sync_active = 0;
++    beacon_requested = 0;
++    deep_sleep_req = 0;
++    if (timer_used != EASY_TIMER_INVALID_TIMER) {
 +        app_easy_timer_cancel(timer_used);
 +        timer_used = EASY_TIMER_INVALID_TIMER;
 +    }
++    oxygen_reset();
++    max30102_stop();
++    lis2dw12_stop();
++    tmp117_stop();
++    env_enter_deep_sleep();
++}
++volatile tmp117_sample_t g_tmp117;
++uint16_t indication_counter __SECTION_ZERO("retention_mem_area0");
++uint16_t non_db_val_counter __SECTION_ZERO("retention_mem_area0");
++
++static uint8_t crc8_pkt(const uint8_t *p, unsigned n)
++{
++    uint8_t c = 255;
++    while (n--) {
++        c ^= *p++;
++        for (int i = 0; i < 8; i++)
++            c = (uint8_t)((c << 1) ^ ((c & 128) ? 0x31 : 0));
++    }
++    return c;
 +}
 +
++static uint32_t get32(const uint8_t *p)
++{
++    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
++}
++
++static void put32(uint8_t *p, uint32_t v)
++{
++    p[0] = (uint8_t)v;
++    p[1] = (uint8_t)(v >> 8);
++    p[2] = (uint8_t)(v >> 16);
++    p[3] = (uint8_t)(v >> 24);
++}
++
++static int16_t s16le(const uint8_t *p)
++{
++    return (int16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
++}
++
++static uint32_t abs_diff(int16_t a, int16_t b)
++{
++    int32_t d = (int32_t)a - (int32_t)b;
++    return (uint32_t)(d < 0 ? -d : d);
++}
++
++void sensor_boot_start(void)
++{
++    if (timer_used != EASY_TIMER_INVALID_TIMER) return;
++    ble_live = 0;
++    sync_active = 0;
++    beacon_requested = 0;
++    deep_sleep_req = 0;
++    sequence = sub_tick = still_secs = secs_since_log = env_armed = sleep_cycle_s = sleep_opt_off = 0;
++    pwr_mode = PWR_ACTIVE;
++    prev_acc_valid = 0;
++    sec_motion_sum = 0;
++    last_motion_mg = 0;
++    env_boot_init();
++    timer_used = app_easy_timer(APP_PERIPHERAL_CTRL_TIMER_DELAY, sensor_timer_tick);
++}
++
++void sensor_ble_disconnected(void)
++{
++    ble_live = 0;
++    sync_active = 0;
++    beacon_requested = 0;
++    // Keep timer_used and offline W25Q128 recording running seamlessly!
++}
++
++void sensor_stream_stop(void)
++{
++    ble_live = 0;
++    sync_active = 0;
++    beacon_requested = 0;
++}
 @@ 64 67 @@
++                                   struct custs1_val_write_ind const *param,
++                                   ke_task_id_t const dest_id,
++                                   ke_task_id_t const src_id)
+@@ 68 70 @@
++    if (param->length < 1) return;
++    uint8_t cmd = param->value[0];
++    stream_conidx = param->conidx;
+@@ 71 82 @@
++    if (cmd == CUSTS1_CP_ADC_VAL1_DISABLE) {
++        ble_live = 0;
++        sync_active = 0;
++    } else if (cmd == CUSTS1_CP_ADC_VAL1_ENABLE || cmd == 0xA3 ||
++               cmd == CUSTS1_CP_ENABLE_THEN_BEACON) {
++        beacon_requested = (cmd == CUSTS1_CP_ENABLE_THEN_BEACON);
++        ble_live = 1;
++        sync_active = 0;
++        if (timer_used == EASY_TIMER_INVALID_TIMER) sensor_boot_start();
++    } else if (cmd == CUSTS1_CP_SYNC_FROM && param->length >= 5) {
++        sync_cursor = get32(param->value + 1);
++        sync_end = env_record_count();
++        sync_sent = 0;
++        sync_active = 1;
++        ble_live = 1;
++        if (timer_used == EASY_TIMER_INVALID_TIMER) sensor_boot_start();
++    } else if (cmd == CUSTS1_CP_ERASE_FLASH) {
++        sync_active = 0;
++        env_erase_start();
++    } else if (cmd == CUSTS1_CP_DEEP_SLEEP) {
++        sync_active = 0;
++        ble_live = 0;
++        deep_sleep_req = 1;
++        app_easy_gap_disconnect(stream_conidx);
+@@ 86 89 @@
 +                                  struct custs1_val_write_ind const *param,
 +                                  ke_task_id_t const dest_id,
 +                                  ke_task_id_t const src_id)
-@@ 68 72 @@
-+    if (param->length != 1)
-+        return;
-+    if (param->value[0] == CUSTS1_CP_ADC_VAL1_DISABLE)
-@@ 73 74 @@
-+        sensor_stream_stop();
-@@ 75 76 @@
-+    else if (param->value[0] == CUSTS1_CP_ADC_VAL1_ENABLE &&
-+             timer_used == EASY_TIMER_INVALID_TIMER)
-@@ 77 82 @@
-+        stream_conidx = param->conidx;
-+        sequence = temp_divider = 0;
-+        timer_used = app_easy_timer(APP_PERIPHERAL_CTRL_TIMER_DELAY, sensor_timer_tick);
-@@ 86 89 @@
-+                                 struct custs1_val_write_ind const *param,
-+                                 ke_task_id_t const dest_id,
-+                                 ke_task_id_t const src_id)
-@@ 90 92 @@
-+    if (param->length != 1)
-+        return;
-+    uint8_t val = param->value[0];
-@@ 159 160 @@
-+void user_svc1_ppg_cfg_ind_handler(ke_msg_id_t const msgid,
-@@ 166 167 @@
-+void user_svc1_ppg_ntf_cfm_handler(ke_msg_id_t const msgid,
+@@ 90 101 @@
++    (void)msgid; (void)param; (void)dest_id; (void)src_id;
+@@ 104 107 @@
++                                        struct custs1_val_write_ind const *param,
++                                        ke_task_id_t const dest_id,
++                                        ke_task_id_t const src_id)
+@@ 108 111 @@
++    if (param->value[0]) {
+@@ 112 113 @@
+@@ 118 119 @@
+@@ 124 125 @@
+@@ 126 127 @@
+@@ 131 186 @@
++void user_svc1_long_val_wr_ind_handler(ke_msg_id_t const msgid, struct custs1_val_write_ind const *param, ke_task_id_t const dest_id, ke_task_id_t const src_id) {}
++void user_svc1_long_val_ntf_cfm_handler(ke_msg_id_t const msgid, struct custs1_val_write_ind const *param, ke_task_id_t const dest_id, ke_task_id_t const src_id) {}
++void user_svc1_adc_val_1_cfg_ind_handler(ke_msg_id_t const msgid, struct custs1_val_write_ind const *param, ke_task_id_t const dest_id, ke_task_id_t const src_id) {}
++void user_svc1_adc_val_1_ntf_cfm_handler(ke_msg_id_t const msgid, struct custs1_val_write_ind const *param, ke_task_id_t const dest_id, ke_task_id_t const src_id) {}
++void user_svc1_ppg_cfg_ind_handler(ke_msg_id_t const msgid, struct custs1_val_write_ind const *param, ke_task_id_t const dest_id, ke_task_id_t const src_id) {}
++void user_svc1_ppg_ntf_cfm_handler(ke_msg_id_t const msgid, struct custs1_val_write_ind const *param, ke_task_id_t const dest_id, ke_task_id_t const src_id) {}
++void user_svc1_indicateable_cfg_ind_handler(ke_msg_id_t const msgid, struct custs1_val_write_ind const *param, ke_task_id_t const dest_id, ke_task_id_t const src_id) {}
++void user_svc1_indicateable_ind_cfm_handler(ke_msg_id_t const msgid, struct custs1_val_write_ind const *param, ke_task_id_t const dest_id, ke_task_id_t const src_id) {}
+@@ 188 191 @@
++                                             struct custs1_att_info_req const *param,
++                                             ke_task_id_t const dest_id,
++                                             ke_task_id_t const src_id)
+@@ 192 197 @@
++    struct custs1_att_info_rsp *rsp = KE_MSG_ALLOC(CUSTS1_ATT_INFO_RSP, src_id, dest_id, custs1_att_info_rsp);
+@@ 198 199 @@
+@@ 200 201 @@
+@@ 202 203 @@
+@@ 204 205 @@
+@@ 209 212 @@
++                                         struct custs1_att_info_req const *param,
++                                         ke_task_id_t const dest_id,
++                                         ke_task_id_t const src_id)
+@@ 213 218 @@
++    struct custs1_att_info_rsp *rsp = KE_MSG_ALLOC(CUSTS1_ATT_INFO_RSP, src_id, dest_id, custs1_att_info_rsp);
+@@ 219 220 @@
+@@ 221 222 @@
+@@ 223 224 @@
+@@ 225 226 @@
 @@ 229 230 @@
-+/* The SDK notification request alone does not update the read cache. */
 +static void update_value(uint16_t handle, const void *data, uint8_t size)
 @@ 231 231 @@
 +    struct custs1_val_set_req *req = KE_MSG_ALLOC_DYN(CUSTS1_VAL_SET_REQ,
@@ -77,34 +218,167 @@ sha256 3710a49a07afc6f6ca65f125644c39f8e6db00bcff9457fb5aabf329fd7d4e07
 +    KE_MSG_SEND(req);
 +}
 @@ 237 240 @@
++static uint8_t current_log_interval(void)
++{
++    if (pwr_mode == PWR_ACTIVE) return 1; // 1 s (captures rapid HR swings)
++    if (pwr_mode == PWR_SLEEP)  return 5; // 5 s (low-power steady sleep)
++    return 10;                            // 10 s (unworn environment log)
++}
+@@ 241 246 @@
 +void sensor_timer_tick(void)
 +{
 +    timer_used = EASY_TIMER_INVALID_TIMER;
-+    if (ke_state_get(TASK_APP) != APP_CONNECTED) {
-+        sensor_stream_stop();
-+        return;
++    uint8_t connected = (ke_state_get(TASK_APP) == APP_CONNECTED);
++    if (!connected) {
++        ble_live = 0;
++        sync_active = 0;
 +    }
+@@ 247 248 @@
++    // 1. Advance W25Q128 state machine (SCAN / VERIFY / ERASING)
++    env_tick();
+@@ 249 253 @@
++    // 2. If incremental BLE sync is active, stream up to 2 records (20 B each) per 100 ms tick.
++    if (sync_active && connected) {
++        uint8_t rec[20];
++        for (int burst = 0; burst < 2 && sync_active; ++burst) {
++            if (sync_cursor < sync_end) {
++                if (env_read_record(sync_cursor, rec)) {
++                    publish(SVC1_IDX_LONG_VALUE_VAL, rec, 20);
++                    sync_sent++;
++                }
++                sync_cursor++;
++            } else {
++                memset(rec, 0, sizeof(rec));
++                rec[0] = 0xE5; // SYNC_DONE marker
++                put32(rec + 1, sync_end);
++                put32(rec + 5, sync_sent);
++                rec[19] = crc8_pkt(rec, 19);
++                publish(SVC1_IDX_LONG_VALUE_VAL, rec, 20);
++                sync_active = 0;
++            }
++        }
+@@ 254 254 @@
++
++    // 3. Poll MAX30102 + on-chip HR/SpO2 + wear detection
++    // In PWR_SLEEP (disconnected & still >= 30s), duty-cycle MAX30102: 6s ON / 14s OFF (~70% LED power saved).
 +    uint8_t packet[20] = {0};
 +    packet[0] = sequence++;
-+    packet[1] = max30102_poll(packet + 2);
-+    uint8_t size = packet[1] <= 3 ? (uint8_t)(2 + packet[1] * 6) : 2;
-+    publish(SVC1_IDX_PPG_VAL, packet, size);
-@@ 241 246 @@
-+    // Same sequence as PPG. The sensors run on independent sample clocks.
++    uint8_t spo2 = 0, bpm = oxygen_bpm(), worn = oxygen_worn();
++    if (pwr_mode == PWR_SLEEP && !connected && sleep_cycle_s >= 6) {
++        if (!sleep_opt_off) {
++            max30102_stop();
++            sleep_opt_off = 1;
++        }
++        worn = 1; // keep worn latched while intentionally duty-cycled off
++    } else {
++        sleep_opt_off = 0;
++        packet[1] = max30102_poll(packet + 2);
++        spo2 = oxygen_feed(packet + 2, packet[1]);
++        bpm = oxygen_bpm();
++        worn = oxygen_worn();
++        if (connected && ble_live && !sync_active) {
++            uint8_t size = packet[1] <= 3 ? (uint8_t)(2 + packet[1] * 6) : 2;
++            publish(SVC1_IDX_PPG_VAL, packet, size);
++        }
++    }
++
++    // 4. Poll LIS2DW12 + accumulate 1-second motion intensity (mg)
 +    packet[1] = lis2dw12_poll(packet + 2);
-+    size = packet[1] <= 3 ? (uint8_t)(2 + packet[1] * 6) : 2;
-+    publish(SVC1_IDX_LONG_VALUE_VAL, packet, size);
-@@ 247 253 @@
-+    if (temp_divider == 0) {
-+        tmp117_sample_t result = tmp117_sample();
-+        g_tmp117 = result;
-+        char text[TMP117_TEXT_SIZE];
-+        uint8_t len = tmp117_text(result, text);
-+        update_value(SVC1_IDX_ADC_VAL_2_VAL, text, len);
-+        uint16_t value = (uint16_t)result.centi_c;
-+        uint8_t data[2] = { (uint8_t)value, (uint8_t)(value >> 8) };
-+        publish(SVC1_IDX_ADC_VAL_1_VAL, data, sizeof(data));
-@@ 254 254 @@
-+    temp_divider = (temp_divider + 1) % 10;
++    if (packet[1] <= 3) {
++        for (uint8_t i = 0; i < packet[1]; ++i) {
++            const uint8_t *s = packet + 2 + i * 6;
++            int16_t ax = s16le(s), ay = s16le(s + 2), az = s16le(s + 4);
++            if (prev_acc_valid) {
++                uint32_t d = (abs_diff(ax, prev_ax) + abs_diff(ay, prev_ay) + abs_diff(az, prev_az)) >> 4;
++                sec_motion_sum += d;
++            }
++            prev_ax = ax; prev_ay = ay; prev_az = az;
++            prev_acc_valid = 1;
++        }
++    }
++    if (connected && ble_live && !sync_active) {
++        uint8_t size = packet[1] <= 3 ? (uint8_t)(2 + packet[1] * 6) : 2;
++        publish(SVC1_IDX_LONG_VALUE_VAL, packet, size);
++    }
++
++    // 5. Trigger VEML7700 + SHT40 measurement 200 ms before the 1-second boundary
++    uint8_t need_sample = (secs_since_log + 1 >= current_log_interval()) || (connected && ble_live);
++    if (sub_tick == 7 && need_sample) {
++        env_measure_start();
++        env_armed = 1;
++    }
++
++    // 6. Every 1.0 second (sub_tick == 9): update adaptive power state, sample slow sensors, log to W25Q128
++    if (sub_tick == 9) {
++        uptime_s++;
++        last_motion_mg = (sec_motion_sum > 65535u) ? 65535u : (uint16_t)sec_motion_sum;
++        sec_motion_sum = 0;
++
++        if (last_motion_mg > 120u) still_secs = 0;
++        else if (still_secs < 255) still_secs++;
++
++        if (!worn) {
++            pwr_mode = PWR_UNWORN;
++            sleep_cycle_s = 0;
++        } else if (still_secs < 30 || (connected && ble_live)) {
++            pwr_mode = PWR_ACTIVE;
++            sleep_cycle_s = 0;
++        } else {
++            pwr_mode = PWR_SLEEP;
++            sleep_cycle_s = (uint8_t)((sleep_cycle_s + 1) % 20);
++        }
++
++        if (env_armed) {
++            env_sample_sensors();
++            env_armed = 0;
++        }
++
++        secs_since_log++;
++        uint8_t do_log = (secs_since_log >= current_log_interval()) && !sync_active;
++
++        tmp117_sample_t result;
++        uint8_t skin_ok = 0;
++        int16_t skin_c = (int16_t)0x8000;
++        if (do_log || (connected && ble_live)) {
++            if (pwr_mode == PWR_UNWORN && !(connected && ble_live)) {
++                tmp117_stop();
++            } else {
++                result = tmp117_sample();
++                g_tmp117 = result;
++                skin_c = result.centi_c;
++                skin_ok = (skin_c >= -5500 && skin_c <= 15000);
++            }
++        }
++
++        if (do_log) {
++            secs_since_log = 0;
++            env_log_record(uptime_s, bpm, spo2, skin_c, skin_ok, last_motion_mg, worn, pwr_mode);
++        }
++
++        if (connected && ble_live) {
++            if (skin_ok) {
++                char text[TMP117_TEXT_SIZE];
++                uint8_t len = tmp117_text(result, text);
++                update_value(SVC1_IDX_ADC_VAL_2_VAL, text, len);
++            }
++            uint16_t v = (uint16_t)skin_c;
++            uint8_t data[16] = { (uint8_t)v, (uint8_t)(v >> 8), spo2 };
++            env_fill_packet(data, pwr_mode, bpm);
++            publish(SVC1_IDX_ADC_VAL_1_VAL, data, sizeof(data));
++        }
++    }
++
++    sub_tick = (uint8_t)((sub_tick + 1) % 10);
 +    timer_used = app_easy_timer(APP_PERIPHERAL_CTRL_TIMER_DELAY, sensor_timer_tick);
-+    if (timer_used == EASY_TIMER_INVALID_TIMER) sensor_stream_stop();
+@@ 257 260 @@
++                                       struct custs1_value_req_ind const *param,
++                                       ke_task_id_t const dest_id,
++                                       ke_task_id_t const src_id)
+@@ 261 262 @@
+@@ 263 264 @@
+@@ 269 271 @@
+@@ 272 273 @@
+@@ 274 275 @@
+@@ 276 277 @@
+@@ 278 279 @@
+@@ 280 281 @@

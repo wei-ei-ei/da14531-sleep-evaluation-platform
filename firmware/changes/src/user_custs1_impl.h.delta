@@ -1,8 +1,18 @@
 sha256 2701285c954629a54c13c624aa9baf93354d6e3256b2c7fd123c9e96349eac70
+@@ 56 56 @@
++    CUSTS1_CP_ENABLE_THEN_BEACON = 0xA2,
++    CUSTS1_CP_SYNC_FROM = 0xB1,
++    CUSTS1_CP_ERASE_FLASH = 0xB2,
++    CUSTS1_CP_DEEP_SLEEP = 0xB4,
 @@ 157 158 @@
 +void user_svc1_ppg_cfg_ind_handler(ke_msg_id_t const msgid,
 @@ 192 193 @@
 + * @brief TMP117 sampling timer callback handler.
 @@ 195 196 @@
++void sensor_boot_start(void);
++void sensor_ble_disconnected(void);
++uint8_t sensor_deep_sleep_requested(void);
++void sensor_shutdown_all(void);
 +void sensor_timer_tick(void);
 +void sensor_stream_stop(void);
++uint8_t sensor_beacon_requested(void);

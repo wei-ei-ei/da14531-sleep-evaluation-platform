@@ -19,7 +19,7 @@ static int controller_ready(i2c_controller_t state)
 /* Each sensor uses a one-byte register pointer. At most six data bytes,
  * with one STOP per transaction even for the MAX30102 FIFO register. */
 static bus_result_t transfer(uint8_t addr, uint8_t reg, uint8_t *rx,
-                             const uint8_t *tx, uint8_t len)
+                             const uint8_t *tx, uint8_t len, int raw)
 {
     if (len == 0 || len > 6 || (!rx && !tx)) return BUS_FAULT;
     if (!controller_ready(I2C_CONTROLLER_DISABLE)) return BUS_FAULT;
@@ -27,7 +27,7 @@ static bus_result_t transfer(uint8_t addr, uint8_t reg, uint8_t *rx,
     i2c_reset_int_all();
     if (!controller_ready(I2C_CONTROLLER_ENABLE)) return BUS_FAULT;
     unsigned queued = 0, received = 0;
-    i2c_write_byte(reg);
+    if (!raw) i2c_write_byte(reg);
     for (unsigned n = 0; n < POLL_LIMIT; ++n) {
         uint16_t flags = i2c_get_raw_int_state();
         if (flags & I2C_INT_TX_ABORT) {
@@ -37,7 +37,7 @@ static bus_result_t transfer(uint8_t addr, uint8_t reg, uint8_t *rx,
         }
         if (flags & (I2C_INT_TX_OVERFLOW | I2C_INT_RX_OVERFLOW)) break;
         if (queued < len && i2c_is_tx_fifo_not_full()) {
-            uint16_t cmd = rx ? (I2C_CMD | (queued ? 0 : I2C_RESTART)) : tx[queued];
+            uint16_t cmd = rx ? (I2C_CMD | (queued || raw ? 0 : I2C_RESTART)) : tx[queued];
             if (++queued == len) cmd |= I2C_STOP;
             i2c_write_byte(cmd);
         }
@@ -53,10 +53,20 @@ static bus_result_t transfer(uint8_t addr, uint8_t reg, uint8_t *rx,
 
 bus_result_t bus_read(uint8_t a, uint8_t reg, uint8_t *data, uint8_t n)
 {
-    return transfer(a, reg, data, 0, n);
+    return transfer(a, reg, data, 0, n, 0);
 }
 
 bus_result_t bus_write(uint8_t a, uint8_t reg, const uint8_t *data, uint8_t n)
 {
-    return transfer(a, reg, 0, data, n);
+    return transfer(a, reg, 0, data, n, 0);
+}
+
+
+bus_result_t bus_command(uint8_t addr, uint8_t cmd)
+{
+    return transfer(addr, 0, 0, &cmd, 1, 1);
+}
+bus_result_t bus_receive(uint8_t addr, uint8_t *data, uint8_t len)
+{
+    return transfer(addr, 0, data, 0, len, 1);
 }
