@@ -2,7 +2,7 @@
 
 **结果**　TMP117、MAX30102 和 LIS2DW12 在同一块 DA14531 开发板上同时接入，安卓端「眠测」通过 BLE 接收并显示三路数据。下表记录本次台架演示的屏幕读数，时间从录屏开始计算。
 
-[查看 30 秒实测录屏](media/android.mp4) · [硬件接线照片](media/bench.jpg) · [第 10 秒界面](media/monitor.png)
+[查看 30 秒实测录屏](media/android.mp4) · [系统硬件原理图](media/schematic.png) · [第 10 秒界面](media/monitor.png)
 
 | 时间 | 心率估算 | TMP117 | X / Y / Z（g） |
 |---|---:|---:|---|

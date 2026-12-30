@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1010" width="1600" height="1010">
+  <defs>
+    <style>
+      .bg { fill: #fcfdfb; }
+      .frame { fill: none; stroke: #1d353b; stroke-width: 2.5; }
+      .frame-in { fill: none; stroke: #1d353b; stroke-width: 1; }
+      .ic-body { fill: #fffdf5; stroke: #8c2d19; stroke-width: 2.2; }
+      .mcu-body { fill: #f4faf8; stroke: #0f5257; stroke-width: 2.6; }
+      .mod-body { fill: #f7fafc; stroke: #1e4e68; stroke-width: 2; }
+      .flash-body { fill: #fefaf2; stroke: #9c5a18; stroke-width: 2.2; }
+      .pwr-body { fill: #fdf4f4; stroke: #9e2a2b; stroke-width: 1.8; }
+      .wire-i2c { fill: none; stroke: #157a6e; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .wire-spi { fill: none; stroke: #b85d19; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .wire-boot { fill: none; stroke: #5c6b73; stroke-width: 1.8; stroke-dasharray: 6,3; stroke-linecap: round; stroke-linejoin: round; }
+      .wire-pwr { fill: none; stroke: #c1121f; stroke-width: 2.2; stroke-linecap: round; }
+      .wire-gnd { fill: none; stroke: #2b2d42; stroke-width: 2; stroke-linecap: round; }
+      .wire-ctl { fill: none; stroke: #3a5a98; stroke-width: 1.8; stroke-linecap: round; }
+      .dot-i2c { fill: #157a6e; }
+      .dot-pwr { fill: #c1121f; }
+      .title-h { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 20px; font-weight: 700; fill: #153b43; }
+      .sec-h { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 14px; font-weight: 700; fill: #0f5257; }
+      .ic-name { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 14.5px; font-weight: 700; fill: #153b43; }
+      .ic-sub { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 11.5px; fill: #52676b; }
+      .pin-lbl { font-family: "Consolas", "Microsoft YaHei", monospace; font-size: 11.5px; font-weight: 600; fill: #1d2d30; }
+      .net-lbl { font-family: "Consolas", "Microsoft YaHei", monospace; font-size: 11px; font-weight: 700; }
+      .note { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 11.5px; fill: #465b5f; }
+      .zone { fill: none; stroke: #b8ccc7; stroke-width: 1.4; stroke-dasharray: 7,5; }
+      .zone-lbl { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 13px; font-weight: 700; fill: #356066; }
+    </style>
+  </defs>
+
+  <!-- Sheet Background & EDA Border -->
+  <rect class="bg" x="0" y="0" width="1600" height="1010"/>
+  <rect class="frame" x="16" y="16" width="1568" height="978"/>
+  <rect class="frame-in" x="22" y="22" width="1556" height="966"/>
+
+  <!-- Top Header Banner -->
+  <text class="title-h" x="44" y="54">基于 DA14531 的智能穿戴设备 · 系统硬件原理图</text>
+  <text class="note" x="44" y="76">主控平台：Renesas DA14531 PRO-MB (376-18-B2) + FCGQFN24 子板 (376-04-F)  |  总线：共用 I²C (5 传感器) + SPI (外置 W25Q128 16MB + 板载启动 Flash MX25R2035)</text>
+  <line x1="22" y1="88" x2="1578" y2="88" stroke="#c8d8d4" stroke-width="1.2"/>
+
+  <!-- ==================== ZONE 1: POWER & RESET (Top Left) ==================== -->
+  <rect class="zone" x="38" y="104" width="330" height="260" rx="10"/>
+  <text class="zone-lbl" x="52" y="126">1. 供电、复位与调试接口 (PRO-MB)</text>
+
+  <rect class="pwr-body" x="54" y="144" width="144" height="86" rx="6"/>
+  <text class="ic-name" x="126" y="168" text-anchor="middle">USB 5V → LDO</text>
+  <text class="ic-sub" x="126" y="187" text-anchor="middle">PRO-MB VLDO (3.0~3.3V)</text>
+  <text class="ic-sub" x="126" y="205" text-anchor="middle">J9 电流采样跳线</text>
+  <text class="ic-sub" x="126" y="221" text-anchor="middle">Power Profiler 监测点</text>
+
+  <line class="wire-pwr" x1="198" y1="166" x2="246" y2="166"/>
+  <circle class="dot-pwr" cx="246" cy="166" r="3.5"/>
+  <text class="net-lbl" x="254" y="170" fill="#c1121f">VCC_3V3 (主供电轨)</text>
+
+  <line class="wire-gnd" x1="198" y1="204" x2="246" y2="204"/>
+  <line class="wire-gnd" x1="246" y1="204" x2="246" y2="216"/>
+  <line class="wire-gnd" x1="234" y1="216" x2="258" y2="216"/>
+  <line class="wire-gnd" x1="238" y1="221" x2="254" y2="221"/>
+  <line class="wire-gnd" x1="243" y1="226" x2="249" y2="226"/>
+  <text class="net-lbl" x="264" y="212" fill="#2b2d42">GND (主板共地)</text>
+
+  <rect class="mod-body" x="54" y="246" width="298" height="104" rx="6"/>
+  <text class="ic-name" x="68" y="268">复位与烧录接口 (J10)</text>
+  <text class="pin-lbl" x="68" y="290">SW1/RESET ──► P0_0 (硬复位/休眠唤醒)</text>
+  <text class="pin-lbl" x="68" y="310">1-Wire UART ──► P0_5 (烧录插/运行拔)</text>
+  <text class="pin-lbl" x="68" y="330">SWD Debug   ──► P0_2, P0_10</text>
+
+  <!-- ==================== ZONE 2: ONBOARD BOOT FLASH (Bottom Left) ==================== -->
+  <rect class="zone" x="38" y="382" width="330" height="238" rx="10"/>
+  <text class="zone-lbl" x="52" y="404">2. 板载启动 Flash (PRO-MB 固连)</text>
+
+  <rect class="flash-body" x="60" y="424" width="240" height="156" rx="6"/>
+  <text class="ic-name" x="180" y="450" text-anchor="middle">U_BOOT: MX25R2035F</text>
+  <text class="ic-sub" x="180" y="469" text-anchor="middle">2 Mbit SPI NOR Flash (存放固件)</text>
+  <text class="pin-lbl" x="290" y="494" text-anchor="end">/CS (FCS)</text>
+  <text class="pin-lbl" x="290" y="518" text-anchor="end">SCLK (SCK)</text>
+  <text class="pin-lbl" x="290" y="542" text-anchor="end">SI (MOSI)</text>
+  <text class="pin-lbl" x="290" y="566" text-anchor="end">SO (MISO)</text>
+  <text class="ic-sub" x="62" y="602">注：运行时 P0_1 保持高电平片选关闭</text>
+
+  <!-- ==================== ZONE 3: CORE MCU DA14531 (Center) ==================== -->
+  <rect class="zone" x="400" y="104" width="390" height="516" rx="10"/>
+  <text class="zone-lbl" x="414" y="126">3. 核心低功耗蓝牙 MCU (376-04-F 子板)</text>
+
+  <rect class="mcu-body" x="448" y="144" width="294" height="460" rx="8"/>
+  <text class="ic-name" x="595" y="174" text-anchor="middle" style="font-size:18px;">U1: DA14531</text>
+  <text class="ic-sub" x="595" y="194" text-anchor="middle">ARM Cortex-M0+ 16MHz · BLE 5.1</text>
+  <text class="ic-sub" x="595" y="212" text-anchor="middle">48KB RAM · Extended / Deep Sleep</text>
+  <line x1="468" y1="224" x2="722" y2="224" stroke="#b8d8d0" stroke-width="1.2"/>
+
+  <!-- Left Pins of DA14531 -->
+  <text class="pin-lbl" x="458" y="252">VBAT_HIGH</text>
+  <text class="pin-lbl" x="458" y="280">GND</text>
+  <text class="pin-lbl" x="458" y="314">P0_2  (P22)</text>
+  <text class="pin-lbl" x="458" y="340">P0_10 (P30)</text>
+  <text class="pin-lbl" x="458" y="366">P0_5  (P25)</text>
+  <text class="pin-lbl" x="458" y="412">P0_1  (P21)</text>
+  <text class="pin-lbl" x="458" y="444">P0_0  (P20)</text>
+  <text class="pin-lbl" x="458" y="476">P0_3  (P23)</text>
+  <text class="pin-lbl" x="458" y="512">P0_4  (P24)</text>
+
+  <!-- Right Pins of DA14531 -->
+  <text class="pin-lbl" x="732" y="258" text-anchor="end">(P27) P0_7 / I2C_SCL</text>
+  <text class="pin-lbl" x="732" y="298" text-anchor="end">(P28) P0_8 / I2C_SDA</text>
+
+  <text class="pin-lbl" x="732" y="432" text-anchor="end">(P26) P0_6 / W25Q_CS</text>
+  <text class="pin-lbl" x="732" y="468" text-anchor="end">(P24) P0_4 / SPI_SCK</text>
+  <text class="pin-lbl" x="732" y="504" text-anchor="end">(P29) P0_9 / W25Q_DI</text>
+  <text class="pin-lbl" x="732" y="540" text-anchor="end">(P31) P0_11/ W25Q_DO</text>
+
+  <text class="ic-sub" x="595" y="576" text-anchor="middle">RFIOp ──► 2.4 GHz 板载天线</text>
+  <text class="ic-sub" x="595" y="594" text-anchor="middle">BLE 广播：DA-SLEEP-LP (1000ms)</text>
+
+  <!-- Wires: Left Side to DA14531 -->
+  <polyline class="wire-pwr" points="396,248 448,248"/>
+  <text class="net-lbl" x="392" y="244" text-anchor="end" fill="#c1121f">VCC_3V3</text>
+  <polyline class="wire-gnd" points="416,276 448,276"/>
+  <line class="wire-gnd" x1="416" y1="276" x2="416" y2="290"/>
+  <line class="wire-gnd" x1="406" y1="290" x2="426" y2="290"/>
+  <line class="wire-gnd" x1="410" y1="295" x2="422" y2="295"/>
+
+  <polyline class="wire-ctl" points="352,310 448,310"/>
+  <polyline class="wire-ctl" points="352,336 448,336"/>
+  <polyline class="wire-ctl" points="352,362 448,362"/>
+  <text class="net-lbl" x="398" y="306" text-anchor="middle" fill="#3a5a98">SWCLK</text>
+  <text class="net-lbl" x="398" y="332" text-anchor="middle" fill="#3a5a98">SWDIO</text>
+  <text class="net-lbl" x="398" y="358" text-anchor="middle" fill="#3a5a98">RxTx</text>
+
+  <!-- Boot Flash wires -->
+  <polyline class="wire-boot" points="300,490 378,490 378,408 448,408"/>
+  <polyline class="wire-boot" points="300,514 448,514"/>
+  <polyline class="wire-boot" points="300,538 366,538 366,440 448,440"/>
+  <polyline class="wire-boot" points="300,562 390,562 390,472 448,472"/>
+  <text class="net-lbl" x="414" y="403" text-anchor="middle" fill="#5c6b73">BOOT_CS</text>
+  <text class="net-lbl" x="414" y="435" text-anchor="middle" fill="#5c6b73">MOSI/RST</text>
+  <text class="net-lbl" x="414" y="467" text-anchor="middle" fill="#5c6b73">MISO</text>
+  <text class="net-lbl" x="414" y="509" text-anchor="middle" fill="#5c6b73">SCK(共用)</text>
+
+  <!-- ==================== ZONE 4: SHARED I2C SENSOR ARRAY (Right Top) ==================== -->
+  <rect class="zone" x="820" y="104" width="742" height="424" rx="10"/>
+  <text class="zone-lbl" x="836" y="126">4. 共用 I²C 传感器阵列 (100 kHz, 3.3V 上拉 — 人体生理 + 卧室微环境)</text>
+
+  <polyline class="wire-i2c" points="742,254 856,254 856,476"/>
+  <polyline class="wire-i2c" points="856,254 856,168"/>
+  <polyline class="wire-i2c" points="742,294 882,294 882,494"/>
+  <polyline class="wire-i2c" points="882,294 882,190"/>
+
+  <text class="net-lbl" x="798" y="247" text-anchor="middle" fill="#157a6e">I2C_SCL (P27)</text>
+  <text class="net-lbl" x="798" y="287" text-anchor="middle" fill="#157a6e">I2C_SDA (P28)</text>
+
+  <rect x="832" y="132" width="114" height="20" rx="4" fill="#e8f5f1" stroke="#157a6e" stroke-width="1"/>
+  <text class="ic-sub" x="889" y="146" text-anchor="middle" style="fill:#0f5257;font-weight:600;font-size:10.5px;">模块板载 3.3V 上拉</text>
+
+  <!-- Sensor 1: MAX30102 -->
+  <rect class="ic-body" x="930" y="148" width="292" height="66" rx="6"/>
+  <text class="ic-name" x="944" y="171">U2: MAX30102 (Addr: 0x57)</text>
+  <text class="ic-sub" x="944" y="190">心率 / 血氧 PPG · 25Hz · 静息 6s/14s 占空比</text>
+  <text class="ic-sub" x="944" y="206">VIN=3.3V | GND | SCL, SDA | INT/RD/IRD=NC</text>
+  <line class="wire-i2c" x1="856" y1="168" x2="930" y2="168"/><circle class="dot-i2c" cx="856" cy="168" r="3.5"/>
+  <line class="wire-i2c" x1="882" y1="190" x2="930" y2="190"/><circle class="dot-i2c" cx="882" cy="190" r="3.5"/>
+
+  <!-- Sensor 2: TMP117 -->
+  <rect class="ic-body" x="930" y="226" width="292" height="66" rx="6"/>
+  <text class="ic-name" x="944" y="249">U3: TMP117 (Addr: 0x48~0x4B)</text>
+  <text class="ic-sub" x="944" y="268">高精度皮肤温度 (±0.1°C) · 未佩戴自动关断</text>
+  <text class="ic-sub" x="944" y="284">VCC=3.3V | GND | SCL, SDA | ALERT=NC</text>
+  <line class="wire-i2c" x1="856" y1="246" x2="930" y2="246"/><circle class="dot-i2c" cx="856" cy="246" r="3.5"/>
+  <line class="wire-i2c" x1="882" y1="268" x2="930" y2="268"/><circle class="dot-i2c" cx="882" cy="268" r="3.5"/>
+
+  <!-- Sensor 3: LIS2DW12 -->
+  <rect class="ic-body" x="930" y="304" width="292" height="66" rx="6"/>
+  <text class="ic-name" x="944" y="327">U4: LIS2DW12 / SEN0409 (0x19/0x18)</text>
+  <text class="ic-sub" x="944" y="346">三轴加速度体动 · 25Hz LP2 (~2µA) · 翻身唤醒</text>
+  <text class="ic-sub" x="944" y="362">+=3.3V | -=GND | C(SCL), D(SDA)</text>
+  <line class="wire-i2c" x1="856" y1="324" x2="930" y2="324"/><circle class="dot-i2c" cx="856" cy="324" r="3.5"/>
+  <line class="wire-i2c" x1="882" y1="346" x2="930" y2="346"/><circle class="dot-i2c" cx="882" cy="346" r="3.5"/>
+
+  <!-- Sensor 4: SHT40 -->
+  <rect class="mod-body" x="930" y="382" width="292" height="60" rx="6"/>
+  <text class="ic-name" x="944" y="404">U5: SHT40 (Addr: 0x44 / 0x45)</text>
+  <text class="ic-sub" x="944" y="422">卧室环境温度 &amp; 相对湿度 · 单次高精触发</text>
+  <text class="ic-sub" x="944" y="436">VCC=3.3V | GND | SCL, SDA</text>
+  <line class="wire-i2c" x1="856" y1="402" x2="930" y2="402"/><circle class="dot-i2c" cx="856" cy="402" r="3.5"/>
+  <line class="wire-i2c" x1="882" y1="422" x2="930" y2="422"/><circle class="dot-i2c" cx="882" cy="422" r="3.5"/>
+
+  <!-- Sensor 5: VEML7700 -->
+  <rect class="mod-body" x="930" y="454" width="292" height="60" rx="6"/>
+  <text class="ic-name" x="944" y="476">U6: VEML7700 (Addr: 0x10)</text>
+  <text class="ic-sub" x="944" y="494">卧室环境光照 (lx) · 测完立刻 Shutdown</text>
+  <text class="ic-sub" x="944" y="508">VCC=3.3V | GND | SCL, SDA</text>
+  <line class="wire-i2c" x1="856" y1="476" x2="930" y2="476"/><circle class="dot-i2c" cx="856" cy="476" r="3.5"/>
+  <line class="wire-i2c" x1="882" y1="494" x2="930" y2="494"/><circle class="dot-i2c" cx="882" cy="494" r="3.5"/>
+
+  <!-- Right Side Power Rail for 5 I2C Sensors -->
+  <line class="wire-pwr" x1="1222" y1="180" x2="1264" y2="180"/>
+  <line class="wire-pwr" x1="1222" y1="258" x2="1264" y2="258"/>
+  <line class="wire-pwr" x1="1222" y1="336" x2="1264" y2="336"/>
+  <line class="wire-pwr" x1="1222" y1="412" x2="1264" y2="412"/>
+  <line class="wire-pwr" x1="1222" y1="484" x2="1264" y2="484"/>
+  <line class="wire-pwr" x1="1264" y1="162" x2="1264" y2="484"/>
+  <text class="net-lbl" x="1264" y="154" text-anchor="middle" fill="#c1121f">VCC_3V3</text>
+
+  <!-- Category Brackets on Far Right -->
+  <rect x="1308" y="152" width="236" height="216" rx="8" fill="#fdf6ee" stroke="#d98a4a" stroke-width="1.4"/>
+  <text class="sec-h" x="1426" y="178" text-anchor="middle" style="fill:#9c4a12;">人体生理监测域</text>
+  <text class="note" x="1324" y="206">• MAX30102：心率/血氧/佩戴</text>
+  <text class="note" x="1324" y="232">• TMP117：0.01°C 皮肤温度</text>
+  <text class="note" x="1324" y="258">• LIS2DW12：体动强度/翻身</text>
+  <text class="note" x="1324" y="294" style="fill:#7a441a;font-weight:600;">全部数据在 DA14531 片上融合</text>
+  <text class="note" x="1324" y="316" style="fill:#7a441a;">支持自适应 1s / 5s / 10s 采样</text>
+
+  <rect x="1308" y="384" width="236" height="128" rx="8" fill="#eef6fa" stroke="#3a7ca5" stroke-width="1.4"/>
+  <text class="sec-h" x="1426" y="410" text-anchor="middle" style="fill:#1e4e68;">卧室微环境监测域</text>
+  <text class="note" x="1324" y="438">• SHT40：室温与相对湿度</text>
+  <text class="note" x="1324" y="464">• VEML7700：环境光照强度</text>
+  <text class="note" x="1324" y="490" style="fill:#1e4e68;font-weight:600;">生成 0~100 卧室睡眠环境评分</text>
+
+  <!-- ==================== ZONE 5: EXTERNAL W25Q128 SPI FLASH (Right Bottom) ==================== -->
+  <rect class="zone" x="820" y="544" width="742" height="276" rx="10"/>
+  <text class="zone-lbl" x="836" y="566">5. 外置离线存储子系统 (SPI Mode 0 · W25Q128JV 16 MB)</text>
+
+  <polyline class="wire-spi" points="742,428 804,428 804,656 930,656"/>
+  <polyline class="wire-spi" points="742,464 792,464 792,680 930,680"/>
+  <polyline class="wire-spi" points="742,500 780,500 780,704 930,704"/>
+  <polyline class="wire-spi" points="742,536 768,536 768,728 930,728"/>
+
+  <text class="net-lbl" x="868" y="651" text-anchor="middle" fill="#b85d19">W25Q_CS (P26)</text>
+  <text class="net-lbl" x="868" y="675" text-anchor="middle" fill="#b85d19">SPI_SCK (P24)</text>
+  <text class="net-lbl" x="868" y="699" text-anchor="middle" fill="#b85d19">W25Q_DI (P29)</text>
+  <text class="net-lbl" x="868" y="723" text-anchor="middle" fill="#b85d19">W25Q_DO (P31)</text>
+
+  <rect class="flash-body" x="930" y="588" width="318" height="208" rx="8"/>
+  <text class="ic-name" x="1089" y="612" text-anchor="middle" style="font-size:15.5px;">U7: W25Q128JV (128 Mbit / 16 MB)</text>
+  <text class="ic-sub" x="1089" y="630" text-anchor="middle">JEDEC ID: EF 40 18 · 32B 槽位 (524,288 条)</text>
+  <line x1="944" y1="640" x2="1234" y2="640" stroke="#e5caa8" stroke-width="1"/>
+  <text class="pin-lbl" x="940" y="660">1:/CS</text>
+  <text class="pin-lbl" x="940" y="684">6:CLK</text>
+  <text class="pin-lbl" x="940" y="708">5:DI (MOSI)</text>
+  <text class="pin-lbl" x="940" y="732">2:DO (MISO)</text>
+  <text class="pin-lbl" x="1238" y="660" text-anchor="end">8:VCC ──► 直连主板 3.3V</text>
+  <text class="pin-lbl" x="1238" y="688" text-anchor="end">3:/WP, 7:/HOLD ──► 3.3V</text>
+  <text class="pin-lbl" x="1238" y="716" text-anchor="end">4:GND ──► 直连主板 GND</text>
+  <text class="ic-sub" x="940" y="762" style="fill:#8a4508;font-weight:600;">• C1 (0.1µF) 紧贴 VCC-GND 去耦，杜绝地弹误触发</text>
+  <text class="ic-sub" x="940" y="782" style="fill:#8a4508;">• 每次读写后发 0xB9 Deep Power-Down (&lt; 1 µA)</text>
+
+  <rect x="1268" y="588" width="276" height="208" rx="8" fill="#fffcf6" stroke="#c98c44" stroke-width="1.4"/>
+  <text class="sec-h" x="1406" y="614" text-anchor="middle" style="fill:#8a4508;">Flash 离线存储与同步机制</text>
+  <text class="note" x="1282" y="642">• 记录格式：20B 帧 (0xE4 + CRC-8)</text>
+  <text class="note" x="1282" y="666">• 槽位对齐：32B/槽 (8 槽/页不跨页)</text>
+  <text class="note" x="1282" y="690">• 开机自恢复：19 步二分查找 (&lt;0.5s)</text>
+  <text class="note" x="1282" y="714">• 离线续航：1s/条连录 6 天 / 睡眠 &gt;20 天</text>
+  <text class="note" x="1282" y="738">• 蓝牙指令：0xB1 增量同步 / 0xB2 擦除</text>
+  <text class="note" x="1282" y="762">• 休眠指令：0xB4 全外设掉电+DeepSleep</text>
+
+  <!-- ==================== ZONE 6: PINOUT TABLE (Bottom Left) ==================== -->
+  <rect class="zone" x="38" y="636" width="752" height="184" rx="10"/>
+  <text class="zone-lbl" x="52" y="658">6. DA14531 GPIO 完整分配表 (全部 12 路 GPIO 无冲突复用)</text>
+
+  <text class="pin-lbl" x="54" y="684">P0_0 (P20) : 板载 Flash MOSI / SW1 硬复位</text>
+  <text class="pin-lbl" x="54" y="706">P0_1 (P21) : 板载 Flash CS (运行恒高关闭)</text>
+  <text class="pin-lbl" x="54" y="728">P0_2 (P22) : J-Link SWCLK</text>
+  <text class="pin-lbl" x="54" y="750">P0_3 (P23) : 板载 Flash MISO</text>
+  <text class="pin-lbl" x="54" y="772">P0_4 (P24) : SPI_SCK (外置 W25Q128 时钟)</text>
+  <text class="pin-lbl" x="54" y="794">P0_5 (P25) : 1-Wire UART RxTx (运行拔跳线)</text>
+
+  <line x1="414" y1="670" x2="414" y2="804" stroke="#c8d8d4" stroke-width="1.2"/>
+
+  <text class="pin-lbl" x="430" y="684">P0_6 (P26) : 外置 W25Q128 片选 (/CS)</text>
+  <text class="pin-lbl" x="430" y="706">P0_7 (P27) : 共用 I²C_SCL (5 颗传感器)</text>
+  <text class="pin-lbl" x="430" y="728">P0_8 (P28) : 共用 I²C_SDA (5 颗传感器)</text>
+  <text class="pin-lbl" x="430" y="750">P0_9 (P29) : 外置 W25Q128 数据入 (DI/MOSI)</text>
+  <text class="pin-lbl" x="430" y="772">P0_10(P30) : J-Link SWDIO</text>
+  <text class="pin-lbl" x="430" y="794">P0_11(P31) : 外置 W25Q128 数据出 (DO/MISO)</text>
+
+  <!-- ==================== BOTTOM BAR: 4-LEVEL LOW POWER ==================== -->
+  <rect x="38" y="836" width="1524" height="136" rx="8" fill="#f4f9f7" stroke="#9ec2ba" stroke-width="1.5"/>
+  <text class="sec-h" x="56" y="862">多级自适应低功耗状态机与电源管理</text>
+  <text class="note" x="56" y="890">1. 活跃监测态 (PWR_ACTIVE, 1s/条) ：佩戴+体动(&gt;120mg)或蓝牙预览；DA14531 100ms 间隙进 Extended Sleep；W25Q128 写完即 0xB9 掉电。</text>
+  <text class="note" x="56" y="914">2. 静息睡眠态 (PWR_SLEEP, 5s/条)  ：蓝牙断开+静止≥30s；MAX30102 切 6s 开 / 14s 关 (30% 占空比，光学功耗降 ~70%)；LIS2DW12 值守秒级唤醒。</text>
+  <text class="note" x="56" y="938">3. 未佩戴节能态 (PWR_UNWORN, 10s/条)：手指离开 (IR&lt;5000)；关闭 MAX30102 LED 与 TMP117，仅低频记录卧室微环境。</text>
+  <text class="note" x="56" y="962">4. 系统深度休眠 (Deep Sleep, 0xB4)：全 5 传感器 + W25Q128 掉电，DA14531 关闭全部 RAM 与射频进入微安级休眠；SW1/RESET 唤醒断点续录。</text>
+</svg>

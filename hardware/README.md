@@ -18,7 +18,7 @@ SmartSnippets Toolbox 5.0.22 programs this pair over single-wire UART on P0_5, C
 
 Motherboard jumpers required to program the flash:
 
-| Header | Setting [Bench photo](../docs/media/bench.jpg) · [Ground pin diagram](pro-mb-gnd.png)
+| Header | Setting [System schematic](../docs/media/schematic.png) · [Ground pin diagram](pro-mb-gnd.png)
 
 | PRO-MB marking | DA14531 | TMP117 | MAX30102 module | LIS2DW12 SEN0409 |
 |---|---|---|---|---|

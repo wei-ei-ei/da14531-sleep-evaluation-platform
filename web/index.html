@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>眠测 LP · DA14531 桌面控制台 (Web Bluetooth)</title>
+<style>
+  :root {
+    --bg: #eef4f2;
+    --card: #ffffff;
+    --ink: #153b43;
+    --muted: #577271;
+    --green: #12685d;
+    --mint: #8ce8ce;
+    --accent: #da8240;
+    --danger: #b5452a;
+    --border: #dce8e4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 20px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1220px; margin: 0 auto; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 13px; background: var(--ink);
+    color: var(--mint); display: grid; place-items: center; font-size: 22px; font-weight: 700;
+  }
+  h1 { font-size: 22px; font-weight: 700; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill {
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    background: #dde7e4; color: var(--muted);
+  }
+  .pill.live { background: #ccf3e5; color: var(--green); }
+  .pill.mode { background: #e3f0ee; color: var(--ink); }
+  button {
+    border: none; border-radius: 12px; padding: 10px 18px; font-size: 14px;
+    font-weight: 600; cursor: pointer; transition: opacity .15s, transform .05s;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--green); color: #fff; }
+  .btn-soft { background: #d6ebe4; color: var(--green); }
+  .btn-warn { background: #f5e6e1; color: var(--danger); }
+  .btn-sleep { background: #e1ece9; color: var(--ink); }
+  .grid {
+    display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px;
+  }
+  .card {
+    background: var(--card); border-radius: 20px; padding: 18px 20px;
+    box-shadow: 0 2px 10px rgba(21,59,67,.04); border: 1px solid var(--border);
+  }
+  .card.heart {
+    grid-column: span 7;
+    background: linear-gradient(135deg, #174c50, #102f39); color: #fff; border: none;
+  }
+  .card.flash { grid-column: span 5; }
+  .card.metric { grid-column: span 3; }
+  .card.full { grid-column: span 12; }
+  @media (max-width: 900px) {
+    .card.heart, .card.flash, .card.metric { grid-column: span 12; }
+  }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+  }
+  .card-title { font-size: 16px; font-weight: 700; }
+  .tag { font-size: 11px; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .heart .tag, .heart .muted { color: #b5d8d4; }
+  .big-val { font-size: 46px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .big-unit { font-size: 16px; margin-left: 6px; color: var(--muted); }
+  .heart .big-unit { color: var(--mint); }
+  .muted { font-size: 13px; color: var(--muted); }
+  canvas.wave { width: 100%; height: 110px; display: block; margin-top: 10px; border-radius: 10px; }
+  .kv { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e6efec; font-size: 14px; }
+  .kv:last-of-type { border-bottom: none; }
+  .kv b { font-variant-numeric: tabular-nums; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .btn-row button { flex: 1; min-width: 110px; padding: 9px 12px; font-size: 13px; }
+  .progress-wrap {
+    margin-top: 10px; background: #e8f1ee; border-radius: 999px; height: 8px; overflow: hidden; display: none;
+  }
+  .progress-bar { height: 100%; width: 0%; background: var(--green); transition: width .15s; }
+  .hypno { width: 100%; height: 32px; border-radius: 8px; display: block; margin: 10px 0 6px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-top: 12px; }
+  .chart-box { background: #f8fbfa; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+  .chart-box h4 { font-size: 13px; color: var(--ink); margin-bottom: 6px; }
+  canvas.trend { width: 100%; height: 140px; display: block; }
+  .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0; }
+  .stat-tile { background: #f4f9f7; border-radius: 14px; padding: 12px 14px; }
+  .stat-tile .k { font-size: 12px; color: var(--muted); }
+  .stat-tile .v { font-size: 20px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+  .advice { background: #eef7f4; border-left: 4px solid var(--green); padding: 10px 14px; border-radius: 8px; font-size: 13px; color: var(--ink); margin-bottom: 10px; }
+  .log-bar { margin-top: 12px; font-size: 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">☾</div>
+      <div>
+        <h1>眠测 LP · DA14531 桌面控制台</h1>
+        <div class="sub">Web Bluetooth 直连 · 离线 W25Q128 增量同步 · 多级低功耗演示</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="modePill" class="pill mode">功耗模式：—</span>
+      <span id="connPill" class="pill">未连接</span>
+      <button id="connectBtn" class="btn-primary">连接 DA-SLEEP-LP</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Heart Rate + PPG -->
+    <div class="card heart">
+      <div class="card-head">
+        <span class="card-title">♥ 心率 & 红外脉搏波</span>
+        <span class="tag">MAX30102 · 片上自相关</span>
+      </div>
+      <div>
+        <span id="bpmVal" class="big-val">—</span><span class="big-unit">bpm</span>
+        <span id="bpmStatus" class="muted" style="margin-left:14px;">等待连接</span>
+      </div>
+      <canvas id="ppgCanvas" class="wave" width="680" height="110"></canvas>
+      <div id="ppgRaw" class="muted" style="margin-top:6px;">红外 — &nbsp;&nbsp; 红光 — &nbsp;&nbsp; · 最近 6 秒</div>
+    </div>
+
+    <!-- W25Q128 Offline Flash & Controls -->
+    <div class="card flash">
+      <div class="card-head">
+        <span class="card-title">W25Q128 离线存储与低功耗控制</span>
+        <span class="tag">16 MB · 0xB9 掉电</span>
+      </div>
+      <div class="kv"><span>Flash 状态</span><b id="flashState">等待连接</b></div>
+      <div class="kv"><span>板载总记录</span><b id="flashTotal">—</b></div>
+      <div class="kv"><span>待同步新数据</span><b id="flashPending">—</b></div>
+      <div class="kv"><span>当前功耗档位</span><b id="pwrDetail">—</b></div>
+      <div class="progress-wrap" id="syncProgWrap"><div class="progress-bar" id="syncProgBar"></div></div>
+      <div class="btn-row">
+        <button id="syncBtn" class="btn-primary" disabled>同步新数据</button>
+        <button id="eraseBtn" class="btn-warn" disabled>清空板载</button>
+      </div>
+      <div class="btn-row">
+        <button id="sleepBtn" class="btn-sleep" disabled>进入 DA14531 深度休眠 (Deep Sleep)</button>
+      </div>
+    </div>
+
+    <!-- 4 Sensor Metric Cards -->
+    <div class="card metric">
+      <div class="card-head"><span class="card-title">血氧估算 SpO₂</span><span class="tag">MAX30102</span></div>
+      <div><span id="spo2Val" class="big-val" style="color:var(--green);">—</span><span class="big-unit">%</span></div>
+      <div class="muted">片上定点估算 · 仅供实验</div>
+    </div>
+
+    <div class="card metric">
+      <div class="card-head"><span class="card-title">皮肤温度</span><span class="tag">TMP117</span></div>
+      <div><span id="skinVal" class="big-val">—</span><span class="big-unit" style="color:var(--accent);">°C</span></div>
+      <div id="skinStatus" class="muted">等待连接</div>
+    </div>
+
+    <div class="card metric">
+      <div class="card-head"><span class="card-title">三轴加速度</span><span class="tag">LIS2DW12</span></div>
+      <div id="accVal" style="font-size:18px;font-weight:700;margin:12px 0;font-variant-numeric:tabular-nums;">X — &nbsp; Y — &nbsp; Z —</div>
+      <div id="accStatus" class="muted">低功耗 LP2 · 25 Hz · ±2g</div>
+    </div>
+
+    <div class="card metric">
+      <div class="card-head"><span class="card-title">卧室微环境</span><span class="tag">VEML7700 · SHT40</span></div>
+      <div class="kv"><span>光照</span><b id="luxVal">— lx</b></div>
+      <div class="kv"><span>室温</span><b id="airVal">— °C</b></div>
+      <div class="kv"><span>湿度</span><b id="rhVal">— %RH</b></div>
+    </div>
+
+    <!-- Synced Report & Charts -->
+    <div class="card full" id="reportCard">
+      <div class="card-head">
+        <div>
+          <span class="card-title">睡眠与卧室微环境分析报告（W25Q128 同步记录）</span>
+          <div id="reportSub" class="muted">连接设备并点击「同步新数据」后，自动生成生理摘要、睡眠阶段色带、环境评分与多通道曲线</div>
+        </div>
+        <div class="top-actions">
+          <button id="exportCsvBtn" class="btn-soft" disabled>导出 CSV</button>
+          <button id="clearLocalBtn" class="btn-sleep" disabled>清空桌面记录</button>
+        </div>
+      </div>
+
+      <div id="reportBody" style="display:none;">
+        <div class="report-grid" id="statTiles"></div>
+        <div class="advice" id="envAdvice"></div>
+        <div style="font-size:13px;font-weight:600;" id="hypnoTitle">睡眠阶段估算</div>
+        <canvas id="hypnoCanvas" class="hypno" width="1100" height="32"></canvas>
+        <div class="legend">
+          <span><i class="dot" style="background:#154b54"></i>深睡</span>
+          <span><i class="dot" style="background:#5ec4b1"></i>浅睡/静息</span>
+          <span><i class="dot" style="background:#d97a38"></i>清醒/活动</span>
+          <span><i class="dot" style="background:#cbd5d2"></i>未佩戴/无信号</span>
+        </div>
+        <div class="charts-grid" id="chartsGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="log-bar" id="statusBar">请使用 Chrome 或 Edge 浏览器（需开启电脑蓝牙），点击右上角「连接 DA-SLEEP-LP」</div>
+</div>
+
+<script>
+const UUID_SVC  = '18424398-7cbc-11e9-8f9e-2a86e4085a59';
+const UUID_CTRL = '2d86686a-53dc-25b3-0c4a-f0e10c8dee20';
+const UUID_TEMP = '15005991-b131-3396-014c-664c9867b917';
+const UUID_PPG  = '6c290d2e-1c03-aca1-ab48-a9b908bae79e';
+const UUID_ACC  = '772ae377-b3d2-4f8e-4042-5481d1e0098c';
+
+const FLASH_LABELS = [
+  '未检测到', '扫描记录中', '自动录制中', '写入校验中',
+  '已满', '存在旧格式数据（请点清空）', '读写失败', '型号不支持',
+  'SPI 读数不稳定', '正在擦除清空…'
+];
+const MODE_LABELS = ['未佩戴节能 (10s/条)', '活跃监测 (1s/条)', '静息低功耗 (5s/条)'];
+
+let device = null, server = null, chCtrl = null;
+let syncing = false, syncBuf = [], syncTarget = 0;
+let lastFlashCount = 0, lastFlashState = -1, lastChipBpm = 0;
+let ppgRing = []; // last 150 IR samples (~6s at 25Hz)
+let syncedRecords = JSON.parse(localStorage.getItem('da_synced_records') || '[]');
+
+const $ = id => document.getElementById(id);
+function getLastSeq() { return Math.max(0, parseInt(localStorage.getItem('da_last_seq') || '0', 10)); }
+function setLastSeq(n) { localStorage.setItem('da_last_seq', String(Math.max(0, n))); }
+
+function crc8(bytes) {
+  let c = 255;
+  for (let i = 0; i < 19; i++) {
+    c ^= bytes[i];
+    for (let b = 0; b < 8; b++) c = ((c << 1) ^ ((c & 128) ? 0x31 : 0)) & 255;
+  }
+  return c === bytes[19];
+}
+function u16(b, i) { return b[i] | (b[i + 1] << 8); }
+function s16(b, i) { const v = u16(b, i); return v >= 32768 ? v - 65536 : v; }
+function u24(b, i) { return b[i] | (b[i + 1] << 8) | (b[i + 2] << 16); }
+function u32(b, i) { return (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0; }
+
+function setStatus(msg) { $('statusBar').textContent = msg; }
+
+function updateSyncButtons() {
+  const connected = !!(device && device.gatt && device.gatt.connected && chCtrl);
+  if (!connected) {
+    $('syncBtn').disabled = true;
+    $('eraseBtn').disabled = true;
+    $('sleepBtn').disabled = true;
+    return;
+  }
+  let synced = getLastSeq();
+  if (lastFlashCount < synced) { setLastSeq(0); synced = 0; }
+  const pending = Math.max(0, lastFlashCount - synced);
+  $('flashPending').textContent = pending > 0 ? `${pending} 条` : '已全部同步';
+  if (syncing) {
+    $('syncBtn').textContent = `同步中 ${syncBuf.length}/${Math.max(1, syncTarget)}`;
+    $('syncBtn').disabled = true;
+    $('eraseBtn').disabled = true;
+    $('sleepBtn').disabled = true;
+  } else if (lastFlashState === 9) {
+    $('syncBtn').textContent = '正在擦除…';
+    $('syncBtn').disabled = true;
+    $('eraseBtn').disabled = true;
+    $('sleepBtn').disabled = true;
+  } else {
+    $('syncBtn').textContent = pending > 0 ? `同步 ${pending} 条新数据` : '已全部同步';
+    $('syncBtn').disabled = !(pending > 0 && (lastFlashState === 2 || lastFlashState === 3 || lastFlashState === 4));
+    $('eraseBtn').disabled = false;
+    $('sleepBtn').disabled = false;
+  }
+}
+
+async function connectOrDisconnect() {
+  if (device && device.gatt && device.gatt.connected) {
+    device.gatt.disconnect();
+    return;
+  }
+  if (!navigator.bluetooth) {
+    alert('当前浏览器不支持 Web Bluetooth，请使用新版 Chrome 或 Edge，并通过 http://localhost:8080 访问！');
+    return;
+  }
+  try {
+    setStatus('正在扫描 DA-SLEEP-LP…');
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'DA-SLEEP-LP' }],
+      optionalServices: [UUID_SVC]
+    });
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+    $('connPill').textContent = '连接中…';
+    server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(UUID_SVC);
+    chCtrl = await svc.getCharacteristic(UUID_CTRL);
+    const chTemp = await svc.getCharacteristic(UUID_TEMP);
+    const chPpg  = await svc.getCharacteristic(UUID_PPG);
+    const chAcc  = await svc.getCharacteristic(UUID_ACC);
+
+    await chTemp.startNotifications();
+    chTemp.addEventListener('characteristicvaluechanged', e => onTemp(new Uint8Array(e.target.value.buffer)));
+    await chPpg.startNotifications();
+    chPpg.addEventListener('characteristicvaluechanged', e => onPpg(new Uint8Array(e.target.value.buffer)));
+    await chAcc.startNotifications();
+    chAcc.addEventListener('characteristicvaluechanged', e => onAccOrSync(new Uint8Array(e.target.value.buffer)));
+
+    await chCtrl.writeValue(new Uint8Array([0x01]));
+    $('connPill').textContent = '已连接';
+    $('connPill').classList.add('live');
+    $('connectBtn').textContent = '断开连接';
+    $('connectBtn').className = 'btn-soft';
+    setStatus('已连接 DA-SLEEP-LP · 实时监测与 W25Q128 增量同步就绪');
+    updateSyncButtons();
+  } catch (err) {
+    setStatus('连接取消或失败：' + err.message);
+  }
+}
+
+function onDisconnected() {
+  syncing = false;
+  chCtrl = null;
+  $('syncProgWrap').style.display = 'none';
+  $('connPill').textContent = '未连接';
+  $('connPill').classList.remove('live');
+  $('modePill').textContent = '功耗模式：—';
+  $('connectBtn').textContent = '连接 DA-SLEEP-LP';
+  $('connectBtn').className = 'btn-primary';
+  setStatus('设备已断开 · 板子仍在脱机自动录制中（或已进入深度休眠）');
+  updateSyncButtons();
+}
+
+function onTemp(b) {
+  if (b.length !== 16 || (b[3] & 0xF0) !== 0x60) return;
+  const skinC = s16(b, 0);
+  const spo2 = b[2];
+  const flags = b[3];
+  const pwrMode = (flags >> 2) & 3;
+  const flashState = b[10];
+
+  $('spo2Val').textContent = spo2 > 0 ? spo2 : '—';
+  if (skinC >= -5500 && skinC <= 15000) {
+    $('skinVal').textContent = (skinC / 100).toFixed(2);
+    $('skinStatus').textContent = '传感器温度 · 每秒更新';
+  } else {
+    $('skinVal').textContent = '—';
+    $('skinStatus').textContent = '等待温度传感器';
+  }
+  $('luxVal').textContent = (flags & 1) ? ((u16(b, 4) * 5.76 / 100).toFixed(2) + ' lx') : '— lx';
+  $('airVal').textContent = (flags & 2) ? ((s16(b, 6) / 100).toFixed(2) + ' °C') : '— °C';
+  $('rhVal').textContent  = (flags & 2) ? ((u16(b, 8) / 100).toFixed(2) + ' %RH') : '— %RH';
+
+  const modeStr = MODE_LABELS[pwrMode] || MODE_LABELS[1];
+  $('modePill').textContent = '功耗：' + modeStr;
+  $('pwrDetail').textContent = modeStr;
+
+  lastFlashState = flashState;
+  const label = FLASH_LABELS[flashState] || `状态 ${flashState}`;
+  if ((flashState === 0 || flashState === 7 || flashState === 8) && b[14] === 0x9F) {
+    $('flashState').textContent = `${label} (ID ${b[11].toString(16).padStart(2,'0')} ${b[12].toString(16).padStart(2,'0')} ${b[13].toString(16).padStart(2,'0')})`;
+    $('flashTotal').textContent = '—';
+  } else {
+    lastChipBpm = b[11];
+    lastFlashCount = u32(b, 12);
+    $('flashState').textContent = 'W25Q128 · ' + label;
+    $('flashTotal').textContent = `${lastFlashCount} 条`;
+    $('bpmVal').textContent = lastChipBpm > 0 ? lastChipBpm : '—';
+    $('bpmStatus').textContent = lastChipBpm > 0 ? 'DA14531 片上心率' : '请轻放手指于 MAX30102';
+  }
+  updateSyncButtons();
+}
+
+function onPpg(b) {
+  if (syncing || b.length < 2) return;
+  const n = b[1];
+  if (n > 3 || b.length < 2 + n * 6) return;
+  let lastRed = 0, lastIr = 0;
+  for (let i = 0; i < n; i++) {
+    const o = 2 + i * 6;
+    lastRed = ((b[o] & 3) << 16) | (b[o + 1] << 8) | b[o + 2];
+    lastIr  = ((b[o + 3] & 3) << 16) | (b[o + 4] << 8) | b[o + 5];
+    ppgRing.push(lastIr);
+    if (ppgRing.length > 150) ppgRing.shift();
+  }
+  if (n > 0) {
+    $('ppgRaw').textContent = `红外 ${lastIr}    红光 ${lastRed}    · 最近 6 秒`;
+    drawPpgWave();
+  }
+}
+
+function drawPpgWave() {
+  const c = $('ppgCanvas'), ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(140,232,206,0.16)'; ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, h*i/4); ctx.lineTo(w, h*i/4); ctx.stroke(); }
+  if (ppgRing.length < 2) return;
+  let min = Infinity, max = -Infinity;
+  for (const v of ppgRing) { if (v < min) min = v; if (v > max) max = v; }
+  const span = Math.max(max - min, 100);
+  ctx.beginPath();
+  ppgRing.forEach((v, idx) => {
+    const x = (idx / 149) * w;
+    const y = h - 10 - ((v - min) / span) * (h - 20);
+    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#8ce8ce'; ctx.lineWidth = 2.2; ctx.stroke();
+}
+
+function onAccOrSync(b) {
+  if (syncing && b.length === 20 && crc8(b)) {
+    if (b[0] === 0xE4) {
+      syncBuf.push(b.slice());
+      const pct = Math.min(100, Math.round(syncBuf.length * 100 / Math.max(1, syncTarget)));
+      $('syncProgBar').style.width = pct + '%';
+      if (syncBuf.length % 5 === 0 || syncBuf.length === 1) updateSyncButtons();
+      return;
+    } else if (b[0] === 0xE5) {
+      syncing = false;
+      $('syncProgWrap').style.display = 'none';
+      const totalOnFlash = u32(b, 1);
+      finishSync(totalOnFlash);
+      return;
+    }
+  }
+  if (syncing || b.length < 2) return;
+  const n = b[1];
+  if (n > 0 && n <= 3 && b.length === 2 + n * 6) {
+    const o = b.length - 6;
+    const gx = (s16(b, o) >> 2) * 0.000244;
+    const gy = (s16(b, o + 2) >> 2) * 0.000244;
+    const gz = (s16(b, o + 4) >> 2) * 0.000244;
+    $('accVal').textContent = `X ${gx>=0?'+':''}${gx.toFixed(2)}  Y ${gy>=0?'+':''}${gy.toFixed(2)}  Z ${gz>=0?'+':''}${gz.toFixed(2)} g`;
+    $('accStatus').textContent = '低功耗 LP2 · 25 Hz · ±2g';
+  }
+}
+
+async function startSync() {
+  if (!chCtrl || syncing) return;
+  let startSeq = getLastSeq();
+  if (lastFlashCount < startSeq) { startSeq = 0; setLastSeq(0); }
+  const pending = Math.max(0, lastFlashCount - startSeq);
+  if (pending <= 0) return;
+  syncBuf = [];
+  syncTarget = pending;
+  syncing = true;
+  $('syncProgWrap').style.display = 'block';
+  $('syncProgBar').style.width = '0%';
+  updateSyncButtons();
+  const cmd = new Uint8Array([0xB1, startSeq & 255, (startSeq >> 8) & 255, (startSeq >> 16) & 255, (startSeq >> 24) & 255]);
+  await chCtrl.writeValue(cmd);
+  setStatus(`正在从 W25Q128 增量同步 ${pending} 条新记录…`);
+}
+
+function finishSync(totalOnFlash) {
+  setLastSeq(totalOnFlash);
+  if (syncBuf.length > 0) {
+    const nowWall = Date.now();
+    const maxUp = u24(syncBuf[syncBuf.length - 1], 4);
+    const parsed = syncBuf.map(r => {
+      const seq = u24(r, 1), up = u24(r, 4), flags = r[7];
+      const bpm = r[8], spo2 = r[9], skinC = s16(r, 10), motMg = u16(r, 12);
+      const luxRaw = u16(r, 14), airC = s16(r, 16), rhPct = r[18];
+      return {
+        seq, uptime_s: up,
+        stamp: nowWall - Math.max(0, maxUp - up) * 1000,
+        mode: (flags >> 4) & 3, worn: (flags & 8) ? 1 : 0,
+        bpm: bpm > 0 ? bpm : null,
+        spo2: spo2 > 0 ? spo2 : null,
+        skin_c: ((flags & 4) && skinC >= -5500 && skinC <= 15000) ? +(skinC / 100).toFixed(2) : null,
+        motion_g: +(motMg / 1000).toFixed(3),
+        lux: (flags & 1) ? +(luxRaw * 0.0576).toFixed(2) : null,
+        air_c: (flags & 2) ? +(airC / 100).toFixed(2) : null,
+        rh_pct: (flags & 2) ? rhPct : null
+      };
+    });
+    syncedRecords = syncedRecords.concat(parsed);
+    localStorage.setItem('da_synced_records', JSON.stringify(syncedRecords));
+    renderReport();
+    setStatus(`同步完成！本次新增 ${parsed.length} 条记录，桌面累计 ${syncedRecords.length} 条`);
+  } else {
+    setStatus('同步完成，无新增有效记录');
+  }
+  syncBuf = [];
+  updateSyncButtons();
+}
+
+async function eraseFlash() {
+  if (!chCtrl || syncing) return;
+  if (!confirm('确定擦除开发板 W25Q128 中的离线记录并从第 0 条重新录制吗？')) return;
+  await chCtrl.writeValue(new Uint8Array([0xB2]));
+  setLastSeq(0);
+  setStatus('已发送清空 W25Q128 指令，正在扇区擦除…');
+  updateSyncButtons();
+}
+
+async function enterDeepSleep() {
+  if (!chCtrl || syncing) return;
+  if (!confirm('确定令 DA14531 进入 Deep Sleep 深度休眠吗？\n\n全部传感器与蓝牙将关断，按主板 SW1/RESET 复位键即可唤醒并保留历史记录继续录制。')) return;
+  await chCtrl.writeValue(new Uint8Array([0xB4]));
+  setStatus('已进入 DA14531 Deep Sleep 深度休眠！按主板 SW1/RESET 唤醒');
+}
+
+function renderReport() {
+  const has = syncedRecords.length > 0;
+  $('reportBody').style.display = has ? 'block' : 'none';
+  $('exportCsvBtn').disabled = !has;
+  $('clearLocalBtn').disabled = !has;
+  if (!has) return;
+
+  const bpms = syncedRecords.map(r => r.bpm).filter(v => v != null);
+  const spo2s = syncedRecords.map(r => r.spo2).filter(v => v != null);
+  const skins = syncedRecords.map(r => r.skin_c).filter(v => v != null);
+  const luxs = syncedRecords.map(r => r.lux).filter(v => v != null);
+  const airs = syncedRecords.map(r => r.air_c).filter(v => v != null);
+  const rhs  = syncedRecords.map(r => r.rh_pct).filter(v => v != null);
+  const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
+
+  const avgBpm = avg(bpms) ?? 70;
+  const moveEvents = syncedRecords.filter(r => r.motion_g >= 0.12).length;
+  const lowSpo2 = spo2s.filter(v => v < 95).length;
+
+  let envScore = 100, adv = [];
+  const aLux = avg(luxs), aAir = avg(airs), aRh = avg(rhs);
+  if (aLux != null) { if (aLux > 50) { envScore -= 25; adv.push(`光照过亮(${aLux.toFixed(0)} lx)`); } else if (aLux > 10) { envScore -= 10; adv.push(`光照偏亮(${aLux.toFixed(0)} lx)`); } }
+  if (aAir != null) { if (aAir < 16 || aAir > 26) { envScore -= 20; adv.push(`室温不适(${aAir.toFixed(1)}°C)`); } else if (aAir < 18 || aAir > 24) { envScore -= 8; adv.push(`室温略偏(${aAir.toFixed(1)}°C)`); } }
+  if (aRh != null)  { if (aRh < 35) { envScore -= 15; adv.push(`空气偏干(${aRh.toFixed(0)}%RH)`); } else if (aRh > 65) { envScore -= 15; adv.push(`空气偏湿(${aRh.toFixed(0)}%RH)`); } }
+  envScore = Math.max(0, envScore);
+
+  $('reportSub').textContent = `共 ${syncedRecords.length} 条离线同步记录 · 最新时间 ${new Date(syncedRecords[syncedRecords.length-1].stamp).toLocaleString()}`;
+  $('statTiles').innerHTML = [
+    ['心率（均值 / 最低 / 最高）', bpms.length ? `${avgBpm.toFixed(0)} / ${Math.min(...bpms)} / ${Math.max(...bpms)} bpm` : '无有效脉搏'],
+    ['血氧 SpO₂（均值 / <95%次）', spo2s.length ? `${avg(spo2s).toFixed(1)}% · ${lowSpo2} 次` : '暂无'],
+    ['皮肤温度均值 / 显著体动', `${skins.length ? avg(skins).toFixed(2)+' °C' : '—'} · ${moveEvents} 次`],
+    ['卧室微环境睡眠评分', `${envScore} / 100`]
+  ].map(([k,v]) => `<div class="stat-tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  $('envAdvice').textContent = adv.length ? `环境诊断：${adv.join(' · ')}，建议改善卧室睡眠环境` : '环境诊断：卧室光照与温湿度均处于理想睡眠区间';
+
+  // Hypnogram
+  const cnt = [0,0,0,0];
+  const stages = syncedRecords.map(r => {
+    let st;
+    if (r.bpm == null && r.motion_g < 0.05) st = 0;
+    else if (r.motion_g >= 0.12 || (r.bpm != null && r.bpm >= avgBpm + 10)) st = 1;
+    else if (r.bpm != null && r.motion_g < 0.04 && r.bpm <= avgBpm - 3) st = 3;
+    else st = 2;
+    cnt[st]++; return st;
+  });
+  const tot = Math.max(1, stages.length);
+  $('hypnoTitle').textContent = `睡眠阶段估算（深睡 ${Math.round(cnt[3]*100/tot)}% · 浅睡 ${Math.round(cnt[2]*100/tot)}% · 清醒 ${Math.round(cnt[1]*100/tot)}% · 未佩戴 ${Math.round(cnt[0]*100/tot)}%）`;
+  const hc = $('hypnoCanvas'), hctx = hc.getContext('2d');
+  const colors = ['#cbd5d2', '#d97a38', '#5ec4b1', '#154b54'];
+  hctx.clearRect(0, 0, hc.width, hc.height);
+  const sw = hc.width / stages.length;
+  stages.forEach((st, i) => { hctx.fillStyle = colors[st]; hctx.fillRect(i * sw, 0, sw + 0.6, hc.height); });
+
+  // Multi-channel trend charts
+  const specs = [
+    ['心率 · bpm', 'bpm', '#12685d'],
+    ['血氧估算 · %', 'spo2', '#1a8b78'],
+    ['皮肤温度 · °C', 'skin_c', '#c96f2d'],
+    ['体动强度 · g', 'motion_g', '#356a8c'],
+    ['卧室光照 · lx', 'lux', '#b58d1e'],
+    ['环境温度 · °C', 'air_c', '#3d7c6b'],
+    ['相对湿度 · %RH', 'rh_pct', '#4a7599']
+  ];
+  const grid = $('chartsGrid');
+  grid.innerHTML = '';
+  specs.forEach(([title, key, color]) => {
+    const box = document.createElement('div');
+    box.className = 'chart-box';
+    box.innerHTML = `<h4>${title}</h4><canvas class="trend" width="520" height="140"></canvas>`;
+    grid.appendChild(box);
+    drawTrend(box.querySelector('canvas'), syncedRecords.map(r => r[key]), color);
+  });
+}
+
+function drawTrend(canvas, vals, color) {
+  const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const valid = vals.filter(v => v != null);
+  if (valid.length === 0) {
+    ctx.fillStyle = '#8aa19e'; ctx.font = '13px sans-serif';
+    ctx.fillText('暂无有效数据', 16, h / 2); return;
+  }
+  let min = Math.min(...valid), max = Math.max(...valid);
+  if (min === max) { min -= 1; max += 1; }
+  const x0 = 46, x1 = w - 12, y0 = 14, y1 = h - 22;
+  ctx.strokeStyle = '#dfebe7'; ctx.lineWidth = 1; ctx.fillStyle = '#577271'; ctx.font = '11px sans-serif';
+  for (let i = 0; i <= 2; i++) {
+    const y = y0 + (y1 - y0) * i / 2;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.fillText((max - (max - min) * i / 2).toFixed(1), 4, y + 4);
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+  let penDown = false;
+  vals.forEach((v, i) => {
+    if (v == null) { penDown = false; return; }
+    const x = x0 + (vals.length > 1 ? i / (vals.length - 1) : 0.5) * (x1 - x0);
+    const y = y1 - ((v - min) / (max - min)) * (y1 - y0);
+    if (!penDown) { ctx.moveTo(x, y); penDown = true; } else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+
+function exportCsv() {
+  if (!syncedRecords.length) return;
+  const header = 'seq,time_local,uptime_s,mode,worn,bpm,spo2_pct,skin_c,motion_g,lux,air_c,rh_pct\r\n';
+  const rows = syncedRecords.map(r => [
+    r.seq, new Date(r.stamp).toISOString(), r.uptime_s, MODE_LABELS[r.mode] || r.mode, r.worn,
+    r.bpm ?? '', r.spo2 ?? '', r.skin_c ?? '', r.motion_g ?? '', r.lux ?? '', r.air_c ?? '', r.rh_pct ?? ''
+  ].join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `DA14531_Sleep_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+  a.click();
+}
+
+$('connectBtn').onclick = connectOrDisconnect;
+$('syncBtn').onclick = startSync;
+$('eraseBtn').onclick = eraseFlash;
+$('sleepBtn').onclick = enterDeepSleep;
+$('exportCsvBtn').onclick = exportCsv;
+$('clearLocalBtn').onclick = () => {
+  if (!confirm('清空浏览器中已保存的桌面历史记录？')) return;
+  syncedRecords = [];
+  localStorage.removeItem('da_synced_records');
+  renderReport();
+};
+
+renderReport();
+</script>
+</body>
+</html>
